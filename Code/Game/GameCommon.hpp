@@ -1,0 +1,32 @@
+#pragma once
+//Debug related setting
+constexpr int   DEBUG_DRAWRING_SUBDIVISION   = 32;
+constexpr float DEBUG_SLOWDOWN_TIMESCALE     = 0.1f;
+//World camera related setting
+constexpr float WORLD_SIZE_X                 = 1000.f;
+constexpr float WORLD_SIZE_Y                 = 1000.f;
+constexpr float WORLD_CENTER_X               = WORLD_SIZE_X / 2.f;
+constexpr float WORLD_CENTER_Y               = WORLD_SIZE_Y / 2.f;
+constexpr float VIEW_SIZE_X                  = 300.f;
+constexpr float VIEW_SIZE_Y                  = 150.f;
+constexpr float VIEW_CENTER_X                = VIEW_SIZE_X / 2.f;
+constexpr float VIEW_CENTER_Y                = VIEW_SIZE_Y / 2.f;
+//Screen camera related setting
+constexpr float SCREEN_SIZE_X                = 1600.f;
+constexpr float SCREEN_SIZE_Y                = 800.f;
+constexpr float SCREEN_CENTER_X              = SCREEN_SIZE_X / 2.f;
+constexpr float SCREEN_CENTER_Y              = SCREEN_SIZE_Y / 2.f;
+//Camera shake related setting
+constexpr float CAMERA_SHAKE_MAX_AMP         = 10.f;
+constexpr float CAMERA_SHAKE_DECAYSPEED      = 5.f;
+
+struct Vertex;
+struct Vec2;
+struct Rgba8;
+
+void DrawLine(Vec2 startPosition, Vec2 endPosition, Rgba8 lineCOlor, float thickness);
+void DrawCircle(Vec2 centre, float radius, Rgba8 ringColor, float thickness);
+void DrawDisc(Vec2 centre, float radius, Rgba8 outerColor, Rgba8 innerColor);
+void DrawAABB(Vec2 buttomLeft, Vec2 topRight, Rgba8 leftColor, Rgba8 rightColor, Rgba8 centerColor);
+void TransformVertexArrayShine(int numVerts, Vertex* verts, float uniformScaleXY, float rotationDegreesAboutZ, Vec2 const& translationXY, float time);
+void TransformVertexArrayScaleNoneUniform(int numVerts, Vertex* verts, Vec2 scaleXY, float rotationDegreesAboutZ, Vec2 const& translationXY);

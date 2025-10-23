@@ -1,0 +1,181 @@
+#include "Game/App.hpp"
+#include "Game/Game.hpp"
+#include "Game/GameCommon.hpp"
+
+#include "Engine/Core/Engine.hpp"
+#include "Engine/Core/Time.hpp"
+#include "Engine//Renderer/Camera.hpp"
+#include "Engine/Renderer/Renderer.hpp"
+#include "Engine/Input/InputSystem.hpp"
+#include "Engine/Math/MathUtils.hpp"
+#include "Engine/Audio/AudioSystem.hpp"
+
+App* g_app = nullptr;
+
+//-----------------------------------------------------------------------------------------------
+App::App()
+{
+	EngineConfig config;
+	config.m_windowConfig.m_clientAspect = 2.f;
+	config.m_windowConfig.m_windowTitle = "Protogame2D";
+	new Engine(config);
+
+	m_game = new Game();
+
+	m_lastFrameTime = static_cast<float>(GetCurrentTimeSeconds());
+
+	LoadAudioResources();
+}
+
+//-----------------------------------------------------------------------------------------------
+App::~App()
+{
+	delete m_game;
+	m_game = nullptr;
+	delete g_engine;
+	g_engine = nullptr;
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::RunMainLoop() {
+	while (!IsQuitting())
+	{
+		RunFrame();
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::RunFrame()
+{
+	//-------------------------------------------------------------------------------------------
+	g_engine->BeginFrame();		
+		HandlePlayerInput();
+
+		if (m_isShutdown) {
+			m_isShutdown = false;
+			return;
+		}
+
+		Update();
+		Render();
+	g_engine->EndFrame();
+
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::Update() {
+	//-------------------------------------------------------------------------------------------
+	float currentFrameTime = static_cast<float>(GetCurrentTimeSeconds());
+	float deltaSeconds = currentFrameTime - m_lastFrameTime;
+
+	if (m_isSlowDown) {
+		m_timeScale = DEBUG_SLOWDOWN_TIMESCALE;
+	}
+	if (m_isPause) {
+		m_timeScale = 0.f;
+	}
+	if (!m_isSlowDown && !m_isPause) {
+		m_timeScale = 1.f;
+	}
+
+	if (m_isRunSingleStep) {
+		m_isRunSingleStep = false;
+		m_isPause = true;
+		m_timeScale = m_isSlowDown ? DEBUG_SLOWDOWN_TIMESCALE : 1.f;
+	}
+
+	//-------------------------------------------------------------------------------------------
+	m_game->Update(deltaSeconds * m_timeScale);
+
+	//-------------------------------------------------------------------------------------------
+	m_lastFrameTime = currentFrameTime;
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::Render() {
+	m_game->Render();
+}
+
+//-----------------------------------------------------------------------------------------------
+bool App::IsQuitting() {
+	return m_isQuitting;
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::Shutdown()
+{
+	delete g_app;
+	g_app = new App();
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::HandlePlayerInput(){
+
+	//Keyboard input
+	//-------------------------------------------------------------------------------------------
+	//Debug Game
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1)) {
+		m_isDrawDebugInfo = !m_isDrawDebugInfo;
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8)) {
+		Shutdown();
+		m_isShutdown = true;
+		return;
+	}
+
+	if (g_engine->m_input->IsKeyDown('T') || g_engine->m_input->WasKeyJustPressed('T')) {
+		if (g_engine->m_input->WasKeyJustPressed('T')) {
+			SoundID slowDownAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+			g_engine->m_audio->StartSound(slowDownAudio, false);
+		}
+
+		m_isSlowDown = true;
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('P')) {
+		m_isPause = !m_isPause;
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('O')) {
+		m_isRunSingleStep = true;
+	}
+
+	if (g_engine->m_input->WasKeyJustReleased('T')) {
+		m_isSlowDown = false;
+	}
+
+	//Control Game
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC)) {
+		if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
+			m_isQuitting = true;
+		}
+		else {
+			m_game->SetNextGameState(GAME_ATTRACT_MODE);
+		}
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_SPACE)) {
+		if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
+			delete m_game;
+			m_game = new Game();
+			m_game->SetNextGameState(GAME_PLAYING_MODE);
+		}
+	}
+
+	//Xbox controller input
+	//-------------------------------------------------------------------------------------------
+	//Control Game
+	if (g_engine->m_input->GetController(0).WasButtonJustPressed(XboxButtonID::GAMEPAD_START)) {
+		if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
+			delete m_game;
+			m_game = new Game();
+			m_game->SetNextGameState(GAME_PLAYING_MODE);
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::LoadAudioResources() {
+	g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+}
