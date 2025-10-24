@@ -19,6 +19,12 @@ constexpr float SCREEN_CENTER_Y              = SCREEN_SIZE_Y / 2.f;
 //Camera shake related setting
 constexpr float CAMERA_SHAKE_MAX_AMP         = 10.f;
 constexpr float CAMERA_SHAKE_DECAYSPEED      = 5.f;
+//Player related setting
+constexpr float PLAYER_COSMETIC_RADIUS       = 5.f;
+constexpr float PLAYER_PHYSICS_RADIUS        = 3.f;
+constexpr float PLAYER_MAX_MOVE_SPEED        = 10.f;
+constexpr float PLAYER_MAX_TURN_SPEED        = 180.f;
+constexpr float PLAYER_TURRET_MAX_TURN_SPEED = 360.f;
 
 struct Vertex;
 struct Vec2;
@@ -30,3 +36,4 @@ void DrawDisc(Vec2 centre, float radius, Rgba8 outerColor, Rgba8 innerColor);
 void DrawAABB(Vec2 buttomLeft, Vec2 topRight, Rgba8 leftColor, Rgba8 rightColor, Rgba8 centerColor);
 void TransformVertexArrayShine(int numVerts, Vertex* verts, float uniformScaleXY, float rotationDegreesAboutZ, Vec2 const& translationXY, float time);
 void TransformVertexArrayScaleNoneUniform(int numVerts, Vertex* verts, Vec2 scaleXY, float rotationDegreesAboutZ, Vec2 const& translationXY);
+void TransformPartialVertexArrayXY3D(int beginVertIndex, int endVertIndex, Vertex* verts, float uniformScaleXY, float rotationDegreesAboutZ, Vec2 const& translationXY);

@@ -188,3 +188,12 @@ void TransformVertexArrayScaleNoneUniform(int numVerts, Vertex* verts, Vec2 scal
 		TransformPositionXY3D(verts[i].m_position, iBias, jBias, translationXY);
 	}
 }
+
+//-----------------------------------------------------------------------------------------------
+void TransformPartialVertexArrayXY3D(int beginVertIndex, int endVertIndex, Vertex* verts, float uniformScaleXY, float rotationDegreesAboutZ, Vec2 const& translationXY) {
+	Vec2 iBias = Vec2::MakeFromPolarDegrees(rotationDegreesAboutZ, uniformScaleXY);
+	Vec2 jBias = iBias.GetRotatedBy90Degrees();
+	for (int i = beginVertIndex; i < endVertIndex; i++) {
+		TransformPositionXY3D(verts[i].m_position, iBias, jBias, translationXY);
+	}
+}

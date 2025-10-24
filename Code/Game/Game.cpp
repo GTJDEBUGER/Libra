@@ -1,6 +1,8 @@
 #include "Game/Game.hpp"
 #include "Game/GameCommon.hpp"
 #include "Game/App.hpp"
+#include "Game/Entity.hpp"
+#include "Game/Player.hpp"
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/ErrorWarningAssert.hpp"
@@ -20,11 +22,16 @@ Game::Game()
 							   Vec2(WORLD_CENTER_X + VIEW_CENTER_X, WORLD_CENTER_Y + VIEW_CENTER_Y));
 	m_screenCamera = new Camera(Vec2(0.f, 0.f), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y));
 	m_randomGenerator = new RandomNumberGenerator();
+
+	m_player = new Player(this, Vec2(WORLD_CENTER_X, WORLD_CENTER_Y));
 }
 
 //---------------------------------------------------------------------------------------------------
 Game::~Game()
 {
+	delete m_player;
+	m_player = nullptr;
+
 	delete m_randomGenerator;
 	m_randomGenerator = nullptr;
 
@@ -52,6 +59,7 @@ void Game::Update(float deltaSeconds)
 	//-----------------------------------------------------------------------------------------------
 	//Update game mode
 	if (m_curGameState == GAME_PLAYING_MODE) {
+		m_player->Update(deltaSeconds);
 		UpdateCameras(deltaSeconds);
 	}
 	
@@ -71,7 +79,7 @@ void Game::Render() const
 		//For GameScene
 		g_engine->m_renderer->BeginCamera(*m_worldCamera);
 
-		RenderTestGamePlay();
+		m_player->Render();
 
 		g_engine->m_renderer->EndCamera(*m_worldCamera);
 
@@ -79,7 +87,7 @@ void Game::Render() const
 		//For UI
 		g_engine->m_renderer->BeginCamera(*m_screenCamera);
 		
-		RenderTestGameUI();
+		
 
 		g_engine->m_renderer->EndCamera(*m_screenCamera);
 	}
@@ -134,7 +142,7 @@ void Game::RenderDebugInfo() const {
 		//For GameScene
 		g_engine->m_renderer->BeginCamera(*m_worldCamera);
 
-		
+		RenderEntityDebugInfo(m_player);
 
 		g_engine->m_renderer->EndCamera(*m_worldCamera);
 
@@ -167,6 +175,15 @@ void Game::RenderDebugInfo() const {
 
 		g_engine->m_renderer->EndCamera(*m_screenCamera);
 	}
+}
+
+//---------------------------------------------------------------------------------------------------
+void Game::RenderEntityDebugInfo(Entity* entity) const {
+	DrawCircle(entity->m_position, entity->m_cosmeticRadius, m_debugCosmeticRadiusColor, m_debugLineThickness);
+	DrawCircle(entity->m_position, entity->m_physicsRadius, m_debugPhysicsRadiusColor, m_debugLineThickness);
+	DrawLine(entity->m_position, entity->m_position + entity->GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
+	DrawLine(entity->m_position, entity->m_position + entity->GetForwardVector().GetRotatedByMinus90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
+	DrawLine(entity->m_position, entity->m_position + entity->m_velocity, m_debugVelocityColor, m_debugLineThickness);
 }
 
 //---------------------------------------------------------------------------------------------------
