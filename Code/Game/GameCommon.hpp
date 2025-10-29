@@ -3,14 +3,11 @@
 constexpr int   DEBUG_DRAWRING_SUBDIVISION   = 32;
 constexpr float DEBUG_SLOWDOWN_TIMESCALE     = 0.1f;
 //World camera related setting
-constexpr float WORLD_SIZE_X                 = 1000.f;
-constexpr float WORLD_SIZE_Y                 = 1000.f;
+constexpr float WORLD_SIZE_X                 = 500.f;
+constexpr float WORLD_SIZE_Y                 = 500.f;
 constexpr float WORLD_CENTER_X               = WORLD_SIZE_X / 2.f;
 constexpr float WORLD_CENTER_Y               = WORLD_SIZE_Y / 2.f;
-constexpr float VIEW_SIZE_X                  = 300.f;
-constexpr float VIEW_SIZE_Y                  = 150.f;
-constexpr float VIEW_CENTER_X                = VIEW_SIZE_X / 2.f;
-constexpr float VIEW_CENTER_Y                = VIEW_SIZE_Y / 2.f;
+constexpr float VIEW_RATIO                   = 2.f;
 //Screen camera related setting
 constexpr float SCREEN_SIZE_X                = 1600.f;
 constexpr float SCREEN_SIZE_Y                = 800.f;
@@ -22,9 +19,13 @@ constexpr float CAMERA_SHAKE_DECAYSPEED      = 5.f;
 //Player related setting
 constexpr float PLAYER_COSMETIC_RADIUS       = 5.f;
 constexpr float PLAYER_PHYSICS_RADIUS        = 3.f;
-constexpr float PLAYER_MAX_MOVE_SPEED        = 10.f;
+constexpr float PLAYER_MAX_MOVE_SPEED        = 30.f;
 constexpr float PLAYER_MAX_TURN_SPEED        = 180.f;
 constexpr float PLAYER_TURRET_MAX_TURN_SPEED = 360.f;
+//Tilemap related setting
+constexpr float TILE_SIZE                    = 10.f;
+constexpr int   MAP_WIDTH                    = 50;
+constexpr int   MAP_HEIGHT                   = 50;
 
 struct Vertex;
 struct Vec2;

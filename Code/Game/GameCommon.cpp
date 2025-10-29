@@ -26,6 +26,7 @@ void DrawLine(Vec2 startPosition, Vec2 endPosition, Rgba8 lineCOlor, float thick
 	tempMesh[4] = topRight;
 	tempMesh[5] = downRight;
 
+	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray(6, tempMesh);
 }
 
@@ -90,6 +91,7 @@ void DrawDisc(Vec2 centre, float radius, Rgba8 outerColor, Rgba8 innerColor) {
 		Vec2(0.f, 0.f)
 	);
 
+	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray(DEBUG_DRAWRING_SUBDIVISION * 3, tempMesh);
 }
 
@@ -166,6 +168,7 @@ void DrawAABB(Vec2 buttomLeft, Vec2 topRight, Rgba8 leftColor, Rgba8 rightColor,
 		Vec2(0.f, 0.f)
 	);
 
+	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray(12, tempMesh);
 }
 

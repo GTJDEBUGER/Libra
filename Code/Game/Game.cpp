@@ -3,6 +3,7 @@
 #include "Game/App.hpp"
 #include "Game/Entity.hpp"
 #include "Game/Player.hpp"
+#include "Game/Map.hpp"
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/ErrorWarningAssert.hpp"
@@ -18,19 +19,19 @@
 //---------------------------------------------------------------------------------------------------
 Game::Game()
 {
-	m_worldCamera = new Camera(Vec2(WORLD_CENTER_X - VIEW_CENTER_X, WORLD_CENTER_Y - VIEW_CENTER_Y), 
-							   Vec2(WORLD_CENTER_X + VIEW_CENTER_X, WORLD_CENTER_Y + VIEW_CENTER_Y));
+	m_worldCamera = new Camera(Vec2(-m_numTilesInViewVertically * TILE_SIZE * 0.5f * VIEW_RATIO, - m_numTilesInViewVertically * TILE_SIZE * 0.5f),
+							   Vec2(m_numTilesInViewVertically * TILE_SIZE * 0.5f * VIEW_RATIO, m_numTilesInViewVertically * TILE_SIZE * 0.5f));
 	m_screenCamera = new Camera(Vec2(0.f, 0.f), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y));
 	m_randomGenerator = new RandomNumberGenerator();
 
-	m_player = new Player(this, Vec2(WORLD_CENTER_X, WORLD_CENTER_Y));
+	m_map = new Map(this, IntVec2(MAP_WIDTH, MAP_HEIGHT));
 }
 
 //---------------------------------------------------------------------------------------------------
 Game::~Game()
 {
-	delete m_player;
-	m_player = nullptr;
+	delete m_map;
+	m_map = nullptr;
 
 	delete m_randomGenerator;
 	m_randomGenerator = nullptr;
@@ -59,7 +60,7 @@ void Game::Update(float deltaSeconds)
 	//-----------------------------------------------------------------------------------------------
 	//Update game mode
 	if (m_curGameState == GAME_PLAYING_MODE) {
-		m_player->Update(deltaSeconds);
+		m_map->Update(deltaSeconds);
 		UpdateCameras(deltaSeconds);
 	}
 	
@@ -79,7 +80,7 @@ void Game::Render() const
 		//For GameScene
 		g_engine->m_renderer->BeginCamera(*m_worldCamera);
 
-		m_player->Render();
+		m_map->Render();
 
 		g_engine->m_renderer->EndCamera(*m_worldCamera);
 
@@ -136,13 +137,18 @@ void Game::UpdateCameras(float deltaSeconds) {
 
 //---------------------------------------------------------------------------------------------------
 void Game::RenderDebugInfo() const {
+	std::vector<Vertex> textVertex;
+	AddVertsForTextTriangles2D(textVertex, "DRAW DEBUG INFO ON",
+		Vec2(5.f, 0),
+		15.f,
+		Rgba8(255, 255, 255, 255));
 	//-----------------------------------------------------------------------------------------------
 	if (m_curGameState == GAME_PLAYING_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For GameScene
 		g_engine->m_renderer->BeginCamera(*m_worldCamera);
 
-		RenderEntityDebugInfo(m_player);
+		m_map->RenderDebugInfo();
 
 		g_engine->m_renderer->EndCamera(*m_worldCamera);
 
@@ -150,11 +156,7 @@ void Game::RenderDebugInfo() const {
 		//For UI
 		g_engine->m_renderer->BeginCamera(*m_screenCamera);
 
-		std::vector<Vertex> textVertex;
-		AddVertsForTextTriangles2D(textVertex, "DRAW DEBUG INFO ON",
-			Vec2(0, 0),
-			10.f,
-			Rgba8(255, 255, 255, 255));
+		g_engine->m_renderer->BindTexture(nullptr);
 		g_engine->m_renderer->DrawVertexArray(static_cast<int>(textVertex.size()), textVertex.data());
 
 		g_engine->m_renderer->EndCamera(*m_screenCamera);
@@ -166,24 +168,11 @@ void Game::RenderDebugInfo() const {
 		//For AttractMode
 		g_engine->m_renderer->BeginCamera(*m_screenCamera);
 
-		std::vector<Vertex> textVertex;
-		AddVertsForTextTriangles2D(textVertex, "DRAW DEBUG INFO ON",
-			Vec2(0, 0),
-			10.f,
-			Rgba8(255, 255, 255, 255));
+		g_engine->m_renderer->BindTexture(nullptr);
 		g_engine->m_renderer->DrawVertexArray(static_cast<int>(textVertex.size()), textVertex.data());
 
 		g_engine->m_renderer->EndCamera(*m_screenCamera);
-	}
-}
-
-//---------------------------------------------------------------------------------------------------
-void Game::RenderEntityDebugInfo(Entity* entity) const {
-	DrawCircle(entity->m_position, entity->m_cosmeticRadius, m_debugCosmeticRadiusColor, m_debugLineThickness);
-	DrawCircle(entity->m_position, entity->m_physicsRadius, m_debugPhysicsRadiusColor, m_debugLineThickness);
-	DrawLine(entity->m_position, entity->m_position + entity->GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
-	DrawLine(entity->m_position, entity->m_position + entity->GetForwardVector().GetRotatedByMinus90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
-	DrawLine(entity->m_position, entity->m_position + entity->m_velocity, m_debugVelocityColor, m_debugLineThickness);
+	} 
 }
 
 //---------------------------------------------------------------------------------------------------

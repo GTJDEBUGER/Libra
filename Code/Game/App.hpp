@@ -28,6 +28,7 @@ public:
 	bool m_isShutdown                   = false;
 	bool m_isRunSingleStep              = false;
 	bool m_isDrawDebugInfo              = false;
+	bool m_isViewEntireMap              = false;
 
 private:
 	void HandlePlayerInput();

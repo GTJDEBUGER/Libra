@@ -3,12 +3,14 @@
 
 class Player : public Entity {
 public:
-	Player(Game* game, Vec2 startPos);
+	Player(Vec2 startPos);
 	~Player() override = default;
 
 	void             Update(float deltaSeconds) override;
 	void             Render() const override;
 	void             Die() override;
+
+	void             RenderDebugInfo() const override;
 
 public:
 	static const int m_vertexNum           = 12;

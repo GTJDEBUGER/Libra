@@ -2,6 +2,7 @@
 #include "Game/Game.hpp"
 #include "Game/GameCommon.hpp"
 #include "Game/Player.hpp"
+#include "Game/Map.hpp"
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/Time.hpp"
@@ -125,6 +126,19 @@ void App::HandlePlayerInput(){
 		return;
 	}
 
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F4)) {
+		m_isViewEntireMap = !m_isViewEntireMap;
+
+		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+			if (m_isViewEntireMap) {
+				m_game->m_numTilesInViewVertically = MAP_HEIGHT;
+			}
+			else {
+				m_game->m_numTilesInViewVertically = m_game->m_numTilesInViewVerticallyInitial;
+			}
+		}
+	}
+
 	if (g_engine->m_input->IsKeyDown('T') || g_engine->m_input->WasKeyJustPressed('T')) {
 		if (g_engine->m_input->WasKeyJustPressed('T')) {
 			SoundID slowDownAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
@@ -192,13 +206,13 @@ void App::HandlePlayerInput(){
 	}
 
 	if (targetDirection != Vec2(0,0)) {
-		m_game->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
-		m_game->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
-		m_game->m_player->m_bodyTargetAngle = targetDirection.GetOrientationDegrees();
+		m_game->m_map->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
+		m_game->m_map->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
+		m_game->m_map->m_player->m_bodyTargetAngle = targetDirection.GetOrientationDegrees();
 	}
 	else {
-		m_game->m_player->m_curBodySpeed = 0.f;
-		m_game->m_player->m_curBodyAngularSpeed = 0.f;
+		m_game->m_map->m_player->m_curBodySpeed = 0.f;
+		m_game->m_map->m_player->m_curBodyAngularSpeed = 0.f;
 	}
 
 	//-------------------------------------------------------------------------------------------
@@ -228,11 +242,11 @@ void App::HandlePlayerInput(){
 	}
 
 	if (targetDirection != Vec2(0, 0)) {
-		m_game->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
-		m_game->m_player->m_turretTargetAngle = targetDirection.GetOrientationDegrees();
+		m_game->m_map->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
+		m_game->m_map->m_player->m_turretTargetAngle = targetDirection.GetOrientationDegrees();
 	}
 	else {
-		m_game->m_player->m_curTurretAngularSpeed = 0.f;
+		m_game->m_map->m_player->m_curTurretAngularSpeed = 0.f;
 	}
 
 	//Xbox controller input
@@ -250,22 +264,22 @@ void App::HandlePlayerInput(){
 
 		//-------------------------------------------------------------------------------------------
 		if (g_engine->m_input->GetController(0).GetLeftStick().GetMagnitude() > 0.f) {
-			m_game->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
-			m_game->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
-			m_game->m_player->m_bodyTargetAngle = g_engine->m_input->GetController(0).GetLeftStick().GetPosition().GetOrientationDegrees();
+			m_game->m_map->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
+			m_game->m_map->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
+			m_game->m_map->m_player->m_bodyTargetAngle = g_engine->m_input->GetController(0).GetLeftStick().GetPosition().GetOrientationDegrees();
 		}
 		else {
-			m_game->m_player->m_curBodySpeed = 0;
-			m_game->m_player->m_curBodyAngularSpeed = 0;
+			m_game->m_map->m_player->m_curBodySpeed = 0;
+			m_game->m_map->m_player->m_curBodyAngularSpeed = 0;
 		}
 
 		//-------------------------------------------------------------------------------------------
 		if (g_engine->m_input->GetController(0).GetRightStick().GetMagnitude() > 0.f) {
-			m_game->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
-			m_game->m_player->m_turretTargetAngle = g_engine->m_input->GetController(0).GetRightStick().GetPosition().GetOrientationDegrees();
+			m_game->m_map->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
+			m_game->m_map->m_player->m_turretTargetAngle = g_engine->m_input->GetController(0).GetRightStick().GetPosition().GetOrientationDegrees();
 		}
 		else {
-			m_game->m_player->m_curTurretAngularSpeed = 0;
+			m_game->m_map->m_player->m_curTurretAngularSpeed = 0;
 		}
 	}
 }

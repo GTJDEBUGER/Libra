@@ -4,30 +4,31 @@
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Math/MathUtils.hpp"
+#include "Engine/Math/AABB2.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Player::Player(Game* game, Vec2 startPos) : Entity(game, startPos) {
+Player::Player(Vec2 startPos) : Entity(startPos) {
 	m_physicsRadius = PLAYER_PHYSICS_RADIUS;
 	m_cosmeticRadius = PLAYER_COSMETIC_RADIUS;
 
 	//-------------------------------------------------------------------------------------------
 	m_localMesh = new Vertex[m_vertexNum];
-	m_localMesh[0] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(0, 0, 0, 255), Vec2(0, 0));
-	m_localMesh[1] = Vertex(Vec3(0.5f, 0.5f, 0.f), Rgba8(0, 255, 0, 255), Vec2(0, 0));
-	m_localMesh[2] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 0, 255), Vec2(0, 0));
+	m_localMesh[0] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[1] = Vertex(Vec3(0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 1));
+	m_localMesh[2] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
 
-	m_localMesh[3] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(0, 0, 0, 255), Vec2(0, 0));
-	m_localMesh[4] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 0, 255), Vec2(0, 0));
-	m_localMesh[5] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 0, 0, 255), Vec2(0, 0));
+	m_localMesh[3] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[4] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+	m_localMesh[5] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0));
 
 
-	m_localMesh[6] = Vertex(Vec3(-0.25f, 0.25f, 0.f), Rgba8(0, 0, 0, 255), Vec2(0, 0));
-	m_localMesh[7] = Vertex(Vec3(0.25f, 0.25f, 0.f), Rgba8(0, 255, 0, 255), Vec2(0, 0));
-	m_localMesh[8] = Vertex(Vec3(0.25f, -0.25f, 0.f), Rgba8(255, 255, 0, 255), Vec2(0, 0));
+	m_localMesh[6] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255,255, 255), Vec2(0, 1));
+	m_localMesh[7] = Vertex(Vec3(0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 1));
+	m_localMesh[8] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
 
-	m_localMesh[9] = Vertex(Vec3(-0.25f, 0.25f, 0.f), Rgba8(0, 0, 0, 255), Vec2(0, 0));
-	m_localMesh[10] = Vertex(Vec3(0.25f, -0.25f, 0.f), Rgba8(255, 255, 0, 255), Vec2(0, 0));
-	m_localMesh[11] = Vertex(Vec3(-0.25f, -0.25f, 0.f), Rgba8(255, 0, 0, 255), Vec2(0, 0));
+	m_localMesh[9] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[10] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+	m_localMesh[11] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0));
 
 	//-------------------------------------------------------------------------------------------
 	m_health = 10;
@@ -52,10 +53,34 @@ void Player::Render() const {
 	}
 	TransformPartialVertexArrayXY3D(0, m_vertexNum / 2, m_worldMesh, 10.f, m_orientationDegrees, m_position); 
 	TransformPartialVertexArrayXY3D(m_vertexNum / 2, m_vertexNum, m_worldMesh, 10.f, m_orientationDegrees + m_turretOrientation, m_position);
-	g_engine->m_renderer->DrawVertexArray(m_vertexNum, m_worldMesh);
+
+	Texture* playerBodyTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/PlayerTankBase.png");
+	std::vector<Vertex> playerVerts;
+	for (int i = 0; i < m_vertexNum / 2; i++) {
+		playerVerts.push_back(m_worldMesh[i]);
+	}
+	g_engine->m_renderer->BindTexture(playerBodyTex);
+	g_engine->m_renderer->DrawVertexArray(playerVerts);
+
+	Texture* playerTurretTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/PlayerTankTop.png");
+	playerVerts.clear();
+	for (int i = m_vertexNum / 2; i < m_vertexNum; i++) {
+		playerVerts.push_back(m_worldMesh[i]);
+	}
+	g_engine->m_renderer->BindTexture(playerTurretTex);
+	g_engine->m_renderer->DrawVertexArray(playerVerts);
 }
 
 //-----------------------------------------------------------------------------------------------
 void Player::Die() {
 
+}
+
+//---------------------------------------------------------------------------------------------------
+void Player::RenderDebugInfo() const {
+	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticRadiusColor, m_debugLineThickness);
+	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsRadiusColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + GetForwardVector().GetRotatedByMinus90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + m_velocity, m_debugVelocityColor, m_debugLineThickness);
 }
