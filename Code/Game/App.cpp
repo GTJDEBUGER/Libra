@@ -149,7 +149,14 @@ void App::HandlePlayerInput(){
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('P')) {
-		m_isPause = !m_isPause;
+		if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
+			delete m_game;
+			m_game = new Game();
+			m_game->SetNextGameState(GAME_PLAYING_MODE);
+		}
+		else if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+			m_isPause = !m_isPause;
+		}
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('O')) {
@@ -168,14 +175,6 @@ void App::HandlePlayerInput(){
 		}
 		else {
 			m_game->SetNextGameState(GAME_ATTRACT_MODE);
-		}
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_SPACE)) {
-		if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
-			delete m_game;
-			m_game = new Game();
-			m_game->SetNextGameState(GAME_PLAYING_MODE);
 		}
 	}
 

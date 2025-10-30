@@ -88,7 +88,9 @@ void Game::Render() const
 		//For UI
 		g_engine->m_renderer->BeginCamera(*m_screenCamera);
 		
-		
+		if (g_app->m_isPause) {
+			RenderPauseUI();
+		}
 
 		g_engine->m_renderer->EndCamera(*m_screenCamera);
 	}
@@ -176,6 +178,11 @@ void Game::RenderDebugInfo() const {
 }
 
 //---------------------------------------------------------------------------------------------------
+void Game::RenderPauseUI() const{
+	DrawAABB(Vec2(0, 0), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y), Rgba8(0, 0, 0, 40), Rgba8(0, 0, 0, 40), Rgba8(0,0,0,40));
+}
+
+//---------------------------------------------------------------------------------------------------
 void Game::RenderTestAttractMode() const {
 	DrawDisc(Vec2(SCREEN_CENTER_X, SCREEN_CENTER_Y), 50.f * abs(SinDegrees(180.f * m_gameRunTime)), Rgba8(0, 0, 0, 0), Rgba8(255, 255, 255, 255));
 }
@@ -187,7 +194,7 @@ void Game::RenderTestGamePlay() const {
 
 //---------------------------------------------------------------------------------------------------
 void Game::RenderTestGameUI() const {
-	DrawAABB(Vec2(0, 0), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y), Rgba8(255, 0, 0, 255), Rgba8(0, 255, 0, 255), Rgba8(0, 0, 0, 0));
+	DrawAABB(Vec2(0, 0), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y), Rgba8(255, 0, 0, 255), Rgba8(0, 255, 0, 255), Rgba8(0,0,0,0));
 }
 
 //---------------------------------------------------------------------------------------------------
