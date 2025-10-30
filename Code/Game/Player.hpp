@@ -21,4 +21,6 @@ public:
 	float            m_curTurretAngularSpeed = 0.f;
 	float            m_turretOrientation   = 0.f;
 	float            m_turretTargetAngle   = 0.f;
+
+	bool             m_isNoClip            = false;
 };

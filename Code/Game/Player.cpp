@@ -78,9 +78,15 @@ void Player::Die() {
 
 //---------------------------------------------------------------------------------------------------
 void Player::RenderDebugInfo() const {
-	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticRadiusColor, m_debugLineThickness);
-	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsRadiusColor, m_debugLineThickness);
+	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticCircleColor, m_debugLineThickness);
+	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedByMinus90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
+	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_bodyTargetAngle) * m_cosmeticRadius, 
+		     m_position + Vec2::MakeFromPolarDegrees(m_bodyTargetAngle) * (m_cosmeticRadius + 2.f), 
+			 Rgba8(255,0,0,128), m_debugLineThickness * 2.f);
+	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * m_cosmeticRadius,
+			 m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_cosmeticRadius + 2.f),
+			 Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
 	DrawLine(m_position, m_position + m_velocity, m_debugVelocityColor, m_debugLineThickness);
 }

@@ -55,11 +55,27 @@ void Game::Update(float deltaSeconds)
 	//Swap game state
 	if (m_nextGameState != m_curGameState) {
 		m_curGameState = m_nextGameState;
+
+		//Invoke BGM
+		switch (m_curGameState)
+		{
+		case GAME_ATTRACT_MODE:
+			g_engine->m_audio->SetSoundPlaybackSpeed(g_app->m_playBGMPlaybackID, 0.f);
+			g_engine->m_audio->SetSoundPlaybackRestart(g_app->m_attractBGMPlaybackID);
+			break;
+		case GAME_PLAYING_MODE:
+			g_engine->m_audio->SetSoundPlaybackSpeed(g_app->m_attractBGMPlaybackID, 0.f);
+			g_engine->m_audio->SetSoundPlaybackRestart(g_app->m_playBGMPlaybackID);
+			break;
+		default:
+			break;
+		}
 	}
 
 	//-----------------------------------------------------------------------------------------------
 	//Update game mode
 	if (m_curGameState == GAME_PLAYING_MODE) {
+		g_engine->m_audio->SetSoundPlaybackSpeed(g_app->m_playBGMPlaybackID, g_app->m_timeScale);
 		m_map->Update(deltaSeconds);
 		UpdateCameras(deltaSeconds);
 	}
@@ -67,7 +83,7 @@ void Game::Update(float deltaSeconds)
 	//-----------------------------------------------------------------------------------------------
 	//Update attract mode
 	if(m_curGameState == GAME_ATTRACT_MODE) {
-
+		g_engine->m_audio->SetSoundPlaybackSpeed(g_app->m_attractBGMPlaybackID, g_app->m_timeScale);
 	}
 }
 
@@ -89,7 +105,7 @@ void Game::Render() const
 		g_engine->m_renderer->BeginCamera(*m_screenCamera);
 		
 		if (g_app->m_isPause) {
-			RenderPauseUI();
+			RenderPauseMask();
 		}
 
 		g_engine->m_renderer->EndCamera(*m_screenCamera);
@@ -178,7 +194,7 @@ void Game::RenderDebugInfo() const {
 }
 
 //---------------------------------------------------------------------------------------------------
-void Game::RenderPauseUI() const{
+void Game::RenderPauseMask() const{
 	DrawAABB(Vec2(0, 0), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y), Rgba8(0, 0, 0, 40), Rgba8(0, 0, 0, 40), Rgba8(0,0,0,40));
 }
 

@@ -28,5 +28,5 @@ public:
 	std::vector< Entity* >      m_allEntities;
 
 private:
-	void CalculateCollide();
+	void RunPlayerCollideTest();
 };

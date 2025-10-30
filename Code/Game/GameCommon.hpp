@@ -2,6 +2,7 @@
 //Debug related setting
 constexpr int   DEBUG_DRAWRING_SUBDIVISION   = 32;
 constexpr float DEBUG_SLOWDOWN_TIMESCALE     = 0.1f;
+constexpr float DEBUG_SPEEDUP_TIMESCALE      = 4.f;
 //World camera related setting
 constexpr float WORLD_SIZE_X                 = 500.f;
 constexpr float WORLD_SIZE_Y                 = 500.f;

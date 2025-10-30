@@ -38,8 +38,8 @@ public:
 	Vertex*               m_localMesh                                    = nullptr;
 
 	float                 m_debugLineThickness = 0.4f;
-	Rgba8                 m_debugCosmeticRadiusColor = Rgba8(255, 0, 255, 255);
-	Rgba8                 m_debugPhysicsRadiusColor = Rgba8(0, 255, 255, 255);
+	Rgba8                 m_debugCosmeticCircleColor = Rgba8(255, 0, 255, 255);
+	Rgba8                 m_debugPhysicsCircleColor = Rgba8(0, 255, 255, 255);
 	Rgba8                 m_debugForwardDirectionColor = Rgba8(255, 0, 0, 255);
 	Rgba8                 m_debugRightDirectionColor = Rgba8(0, 255, 0, 255);
 	Rgba8                 m_debugVelocityColor = Rgba8(255, 255, 0, 255);

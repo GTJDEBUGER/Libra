@@ -19,7 +19,7 @@ App::App()
 {
 	EngineConfig config;
 	config.m_windowConfig.m_clientAspect = 2.f;
-	config.m_windowConfig.m_windowTitle = "Protogame2D";
+	config.m_windowConfig.m_windowTitle = "SD1-A05: Libra";
 	new Engine(config);
 
 	m_game = new Game();
@@ -70,20 +70,22 @@ void App::Update() {
 	float currentFrameTime = static_cast<float>(GetCurrentTimeSeconds());
 	float deltaSeconds = currentFrameTime - m_lastFrameTime;
 
+	m_timeScale = 1.f;
+	if (m_isSpeedUp) {
+		m_timeScale *= DEBUG_SPEEDUP_TIMESCALE;
+	}
 	if (m_isSlowDown) {
-		m_timeScale = DEBUG_SLOWDOWN_TIMESCALE;
+		m_timeScale *= DEBUG_SLOWDOWN_TIMESCALE;
 	}
 	if (m_isPause) {
-		m_timeScale = 0.f;
-	}
-	if (!m_isSlowDown && !m_isPause) {
-		m_timeScale = 1.f;
+		m_timeScale *= 0.f;
 	}
 
 	if (m_isRunSingleStep) {
 		m_isRunSingleStep = false;
 		m_isPause = true;
-		m_timeScale = m_isSlowDown ? DEBUG_SLOWDOWN_TIMESCALE : 1.f;
+
+		m_timeScale =  (m_isSlowDown ? DEBUG_SLOWDOWN_TIMESCALE : 1.f) * (m_isSpeedUp ? DEBUG_SPEEDUP_TIMESCALE : 1.f);
 	}
 
 	//-------------------------------------------------------------------------------------------
@@ -117,16 +119,21 @@ void App::HandlePlayerInput(){
 	//-------------------------------------------------------------------------------------------
 	//Debug Game
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1)) {
+		SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+		g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 1.f);
 		m_isDrawDebugInfo = !m_isDrawDebugInfo;
 	}
 
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8)) {
-		Shutdown();
-		m_isShutdown = true;
-		return;
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3)) {
+		SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+		g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 1.f);
+		m_game->m_map->m_player->m_isNoClip = !m_game->m_map->m_player->m_isNoClip;
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F4)) {
+		SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+		g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 1.f);
+
 		m_isViewEntireMap = !m_isViewEntireMap;
 
 		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
@@ -139,13 +146,28 @@ void App::HandlePlayerInput(){
 		}
 	}
 
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8)) {
+		Shutdown();
+		m_isShutdown = true;
+		return;
+	}
+
 	if (g_engine->m_input->IsKeyDown('T') || g_engine->m_input->WasKeyJustPressed('T')) {
 		if (g_engine->m_input->WasKeyJustPressed('T')) {
-			SoundID slowDownAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
-			g_engine->m_audio->StartSound(slowDownAudio, false);
+			SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+			g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 0.5f);
 		}
 
 		m_isSlowDown = true;
+	}
+
+	if (g_engine->m_input->IsKeyDown('Y') || g_engine->m_input->WasKeyJustPressed('Y')) {
+		if (g_engine->m_input->WasKeyJustPressed('Y')) {
+			SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+			g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 2.f);
+		}
+
+		m_isSpeedUp = true;
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('P')) {
@@ -167,14 +189,24 @@ void App::HandlePlayerInput(){
 		m_isSlowDown = false;
 	}
 
+	if (g_engine->m_input->WasKeyJustReleased('Y')) {
+		m_isSpeedUp = false;
+	}
+
 	//Control Game
 	//-------------------------------------------------------------------------------------------
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC)) {
 		if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
 			m_isQuitting = true;
 		}
-		else {
-			m_game->SetNextGameState(GAME_ATTRACT_MODE);
+		else if(m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+			if (m_isPause) {
+				m_isPause = false;
+				m_game->SetNextGameState(GAME_ATTRACT_MODE);
+			}
+			else {
+				m_isPause = true;
+			}
 		}
 	}
 
@@ -286,4 +318,8 @@ void App::HandlePlayerInput(){
 //-----------------------------------------------------------------------------------------------
 void App::LoadAudioResources() {
 	g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+	SoundID attractBGM = g_engine->m_audio->CreateOrGetSound("Data/Audio/Attract_BGM.mp3");
+	m_attractBGMPlaybackID = g_engine->m_audio->StartSound(attractBGM, true, 1.0f, 0.f, 0.f);
+	SoundID playBGM = g_engine->m_audio->CreateOrGetSound("Data/Audio/Play_BGM.mp3");
+	m_playBGMPlaybackID = g_engine->m_audio->StartSound(playBGM, true, 1.0f, 0.f, 0.f);
 }

@@ -40,7 +40,7 @@ private:
 	void                    UpdateCameras(float deltaSeconds);
 
 	void                    RenderDebugInfo() const;
-	void                    RenderPauseUI() const;
+	void                    RenderPauseMask() const;
 	void                    RenderTestAttractMode() const;
 	void                    RenderTestGamePlay() const;
 	void                    RenderTestGameUI() const;

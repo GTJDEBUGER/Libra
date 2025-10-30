@@ -39,7 +39,7 @@ void Map::Update(float deltaSeconds) {
 	for (int i = 0; i < m_allEntities.size(); i++) {
 		m_allEntities[i]->Update(deltaSeconds);
 	}
-	CalculateCollide();
+	RunPlayerCollideTest();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -186,7 +186,10 @@ void Map::SetDefaultMap() {
 }
 
 //-----------------------------------------------------------------------------------------------
-void Map::CalculateCollide() {
+void Map::RunPlayerCollideTest() {
+	if (m_player->m_isNoClip)
+		return;
+
 	IntVec2 playerTileCoords = IntVec2(RoundDownToInt(m_player->m_position.x/ TILE_SIZE), RoundDownToInt(m_player->m_position.y / TILE_SIZE));
 	Tile* nearbyTile = GetTileAt(playerTileCoords + IntVec2(1, 0));
 	if (nearbyTile != nullptr) {
