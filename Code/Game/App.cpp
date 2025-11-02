@@ -124,6 +124,12 @@ void App::HandlePlayerInput(){
 		m_isDrawDebugInfo = !m_isDrawDebugInfo;
 	}
 
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2)) {
+		SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
+		g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 1.f);
+		m_game->m_map->m_player->m_isInvincible = !m_game->m_map->m_player->m_isInvincible;
+	}
+
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3)) {
 		SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
 		g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 1.f);
@@ -322,4 +328,11 @@ void App::LoadAudioResources() {
 	m_attractBGMPlaybackID = g_engine->m_audio->StartSound(attractBGM, true, 1.0f, 0.f, 0.f);
 	SoundID playBGM = g_engine->m_audio->CreateOrGetSound("Data/Audio/Play_BGM.mp3");
 	m_playBGMPlaybackID = g_engine->m_audio->StartSound(playBGM, true, 1.0f, 0.f, 0.f);
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::LoadTextureResources() {
+	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/PlayerTankBase.png");
+	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/PlayerTankTop.png");
+	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
 }

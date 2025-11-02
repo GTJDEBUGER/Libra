@@ -7,9 +7,16 @@
 #include "Engine/Math/AABB2.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Player::Player(Vec2 startPos) : Entity(startPos) {
+Player::Player(Vec2 startPos, float startOrientation) : Entity(startPos, startOrientation) {
+	m_type = ENTITY_TYPE_GOOD_PLAYER;
+	m_faction = ENTITY_FACTION_GOOD; 
 	m_physicsRadius = PLAYER_PHYSICS_RADIUS;
 	m_cosmeticRadius = PLAYER_COSMETIC_RADIUS;
+	m_doesPushEntities = true;
+	m_isPushedByEntities = true;
+	m_isPushedByWalls = true;
+	m_isHitByBullets = true;
+	m_health = 10;
 
 	//-------------------------------------------------------------------------------------------
 	m_localMesh = new Vertex[m_vertexNum];
@@ -29,9 +36,6 @@ Player::Player(Vec2 startPos) : Entity(startPos) {
 	m_localMesh[9] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
 	m_localMesh[10] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
 	m_localMesh[11] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0));
-
-	//-------------------------------------------------------------------------------------------
-	m_health = 10;
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -69,6 +73,11 @@ void Player::Render() const {
 	}
 	g_engine->m_renderer->BindTexture(playerTurretTex);
 	g_engine->m_renderer->DrawVertexArray(playerVerts);
+
+	if(m_isNoClip)
+		DrawCircle(m_position, m_physicsRadius * 1.2f, Rgba8(0, 0, 0, 255), m_debugLineThickness);
+	if (m_isInvincible)
+		DrawCircle(m_position, m_physicsRadius * 1.4f, Rgba8(255, 255, 255, 255), m_debugLineThickness);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -82,11 +91,20 @@ void Player::RenderDebugInfo() const {
 	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedByMinus90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
+
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_bodyTargetAngle) * m_cosmeticRadius, 
 		     m_position + Vec2::MakeFromPolarDegrees(m_bodyTargetAngle) * (m_cosmeticRadius + 2.f), 
 			 Rgba8(255,0,0,128), m_debugLineThickness * 2.f);
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * m_cosmeticRadius,
 			 m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_cosmeticRadius + 2.f),
-			 Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+			 Rgba8(255, 0, 0, 128), m_debugLineThickness * 2.f);
+
+	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * m_physicsRadius,
+		m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * (m_physicsRadius + 2.f),
+		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * m_physicsRadius,
+		m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * (m_physicsRadius + 2.f),
+		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+
 	DrawLine(m_position, m_position + m_velocity, m_debugVelocityColor, m_debugLineThickness);
 }

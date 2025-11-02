@@ -38,6 +38,7 @@ public:
 private:    
 	void    HandlePlayerInput();
 	void    LoadAudioResources();
+	void    LoadTextureResources();
 		    
 private:    
 	float   m_lastFrameTime               = 0.f;

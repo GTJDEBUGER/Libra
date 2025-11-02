@@ -1,9 +1,10 @@
 #pragma once
 #include "Game/Entity.hpp"
 
+//-----------------------------------------------------------------------------------------------
 class Player : public Entity {
 public:
-	Player(Vec2 startPos);
+	Player(Vec2 startPos, float startOrientation);
 	~Player() override = default;
 
 	void             Update(float deltaSeconds) override;
@@ -23,4 +24,5 @@ public:
 	float            m_turretTargetAngle   = 0.f;
 
 	bool             m_isNoClip            = false;
+	bool             m_isInvincible        = false;
 };

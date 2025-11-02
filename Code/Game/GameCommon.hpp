@@ -25,6 +25,7 @@ constexpr float PLAYER_MAX_TURN_SPEED        = 180.f;
 constexpr float PLAYER_TURRET_MAX_TURN_SPEED = 360.f;
 //Tilemap related setting
 constexpr float TILE_SIZE                    = 10.f;
+constexpr float TILE_RAYCAST_OFFSET          = 0.01f;
 constexpr int   MAP_WIDTH                    = 50;
 constexpr int   MAP_HEIGHT                   = 50;
 

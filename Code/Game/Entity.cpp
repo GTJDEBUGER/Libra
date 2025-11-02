@@ -7,17 +7,9 @@
 #include "Engine/Math/MathUtils.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Entity ::Entity(Vec2 startPos) : 
+Entity ::Entity(Vec2 startPos, float startOrientation) : 
 	m_position(startPos)
-	, m_velocity(Vec2(0.f,0.f))
-	, m_orientationDegrees(0.f)
-	, m_angularVelocity(0.f)
-	, m_physicsRadius(1.f)
-	, m_cosmeticRadius(1.f)
-	, m_health(1)
-	, m_isDead(false)
-	, m_isGarbage(false)
-	, m_localMesh(nullptr){
+	, m_orientationDegrees(startOrientation) {
 }
 
 //-----------------------------------------------------------------------------------------------
