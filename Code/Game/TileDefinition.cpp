@@ -1,7 +1,7 @@
 #include "TileDefinition.hpp"
 
 //-----------------------------------------------------------------------------------------------
-std::vector<TileDefinition> TileDefinition::s_definitions;
+TileDefinition TileDefinition::s_definitions[TILE_TYPE_NUM];
 
 //-----------------------------------------------------------------------------------------------
 TileDefinition::TileDefinition(AABB2 spriteUV, Rgba8 tintColor, bool isSolid)

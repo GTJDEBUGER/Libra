@@ -1,5 +1,7 @@
 #include "Game/Player.hpp"
-
+#include "Game/Game.hpp"
+#include "Game/App.hpp"
+#include "Game/Map.hpp"
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Renderer/Renderer.hpp"
@@ -46,6 +48,18 @@ void Player::Update(float deltaSeconds) {
 
 	m_velocity = GetForwardVector() * m_curBodySpeed;
 	m_position += m_velocity * deltaSeconds;
+
+	if (m_isShooting) {
+		m_shootTimer += deltaSeconds;
+		if (m_shootTimer >= PLAYER_SHOOT_INTERVAL) {
+			m_shootTimer = 0.f;
+			g_app->m_game->m_curMap->SpawnNewEntity(
+				ENTITY_TYPE_GOOD_BULLET, 
+				m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * (m_physicsRadius + 0.5f), 
+				m_orientationDegrees + m_turretOrientation
+			);
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -90,7 +104,7 @@ void Player::RenderDebugInfo() const {
 	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticCircleColor, m_debugLineThickness);
 	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
-	DrawLine(m_position, m_position + GetForwardVector().GetRotatedByMinus90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_bodyTargetAngle) * m_cosmeticRadius, 
 		     m_position + Vec2::MakeFromPolarDegrees(m_bodyTargetAngle) * (m_cosmeticRadius + 2.f), 

@@ -1,0 +1,156 @@
+#include "Game/Scorpio.hpp"
+#include "Game/Game.hpp"
+#include "Game/App.hpp"
+#include "Game/Map.hpp"
+#include "Game/Player.hpp"
+#include "Engine/Core/Vertex.hpp"
+#include "Engine/Core/Engine.hpp"
+#include "Engine/Renderer/Renderer.hpp"
+#include "Engine/Math/MathUtils.hpp"
+#include "Engine/Math/AABB2.hpp"
+//-----------------------------------------------------------------------------------------------
+Scorpio::Scorpio(Vec2 startPos, float startOrientation) : Entity(startPos, startOrientation) {
+	m_type = ENTITY_TYPE_EVIL_SCORPIO;
+	m_faction = ENTITY_FACTION_EVIL;
+	m_physicsRadius = SCORPIO_PHYSICS_RADIUS;
+	m_cosmeticRadius = SCORPIO_COSMETIC_RADIUS;
+	m_doesPushEntities = true;
+	m_isPushedByEntities = false;
+	m_isPushedByWalls = true;
+	m_isHitByBullets = true;
+	m_health = 10;
+
+	//-------------------------------------------------------------------------------------------
+	m_localMesh = new Vertex[m_vertexNum];
+	m_localMesh[0] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[1] = Vertex(Vec3(0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 1));
+	m_localMesh[2] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+
+	m_localMesh[3] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[4] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+	m_localMesh[5] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0));
+
+
+	m_localMesh[6] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[7] = Vertex(Vec3(0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 1));
+	m_localMesh[8] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+
+	m_localMesh[9] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[10] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+	m_localMesh[11] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0));
+}
+
+//-----------------------------------------------------------------------------------------------
+void Scorpio::Update(float deltaSeconds) {
+	if (m_health <= 0) {
+		m_isGarbage = true;
+		return;
+	}
+
+	//-------------------------------------------------------------------------------------------
+	m_toPlayer = g_app->m_game->m_curMap->m_player->m_position - m_position;
+	m_distanceToPlayer = m_toPlayer.GetLength();
+
+	if(!g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer, m_hitPos, m_hitTileCoords)){
+		m_canSeePlayer = true;
+		m_turretTargetAngle = m_toPlayer.GetOrientationDegrees();
+	}
+	else {
+		m_canSeePlayer = false;
+	}
+
+	//-------------------------------------------------------------------------------------------
+	if (m_canSeePlayer) {
+		m_orientationDegrees = GetTurnedTowardDegrees(m_orientationDegrees, m_turretTargetAngle, SCORPIO_MAX_TURN_SPEED * deltaSeconds);
+		if (abs(m_orientationDegrees - m_toPlayer.GetOrientationDegrees())<SCORPIO_SHOOT_VIEW_RANGE) {
+			m_isShooting = true;
+		}
+		else {
+			m_isShooting = false;
+		}
+	}
+	else {
+		m_isShooting = false;
+		m_orientationDegrees += SCORPIO_MAX_TURN_SPEED * deltaSeconds;
+		if (m_orientationDegrees >= 360.f) {
+			m_orientationDegrees -= 360.f;
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------
+	if (m_isShooting) {
+		m_shootTimer += deltaSeconds;
+		if (m_shootTimer >= SCORPIO_SHOOT_INTERVAL) {
+			m_shootTimer = 0.f;
+			g_app->m_game->m_curMap->SpawnNewEntity(
+				ENTITY_TYPE_EVIL_BOLT,
+				m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 0.5f),
+				m_orientationDegrees
+			);
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void Scorpio::Render() const {
+	if (m_isGarbage) return;
+
+	Vertex m_worldMesh[m_vertexNum];
+	for (int i = 0; i < m_vertexNum; i++)
+	{
+		m_worldMesh[i] = m_localMesh[i];
+	}
+	TransformPartialVertexArrayXY3D(0, m_vertexNum / 2, m_worldMesh, 10.f, 0.f, m_position);
+	TransformPartialVertexArrayXY3D(m_vertexNum / 2, m_vertexNum, m_worldMesh, 10.f, m_orientationDegrees, m_position);
+
+	Texture* ScorpioBodyTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyTurretBase.png");
+	std::vector<Vertex> ScorpioVerts;
+	for (int i = 0; i < m_vertexNum / 2; i++) {
+		ScorpioVerts.push_back(m_worldMesh[i]);
+	}
+	g_engine->m_renderer->BindTexture(ScorpioBodyTex);
+	g_engine->m_renderer->DrawVertexArray(ScorpioVerts);
+
+	Texture* ScorpioTurretTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyCannon.png");
+	ScorpioVerts.clear();
+	for (int i = m_vertexNum / 2; i < m_vertexNum; i++) {
+		ScorpioVerts.push_back(m_worldMesh[i]);
+	}
+	g_engine->m_renderer->BindTexture(ScorpioTurretTex);
+	g_engine->m_renderer->DrawVertexArray(ScorpioVerts);
+
+	Vec2 muzzlePos = m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 1.f);
+	Vec2 indicateLineHitPos;
+	IntVec2 indicateLineHitTileCoords;
+	g_app->m_game->m_curMap->RaycastVsTiles(muzzlePos, Vec2::MakeFromPolarDegrees(m_orientationDegrees), SCORPIO_MAX_INDICATE_DISTANCE, indicateLineHitPos, indicateLineHitTileCoords);
+	DrawGradientLine(
+		muzzlePos,
+		indicateLineHitPos,
+		Rgba8(255, 0, 0, 255),
+		Rgba8(255, 0, 0, static_cast<unsigned char>(255.f * GetClamped(1.f - ((indicateLineHitPos - muzzlePos).GetLength() / SCORPIO_MAX_INDICATE_DISTANCE), 0.f, 1.f))),
+		SCORPIO_INDICATE_THICKNESS
+	);
+}
+
+//-----------------------------------------------------------------------------------------------
+void Scorpio::Die() {
+
+}
+
+//---------------------------------------------------------------------------------------------------
+void Scorpio::RenderDebugInfo() const {
+	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticCircleColor, m_debugLineThickness);
+	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
+
+	DrawLine(m_position, m_hitPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
+	DrawDisc(m_hitPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+
+	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * m_physicsRadius,
+		m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * (m_physicsRadius + 2.f),
+		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * m_physicsRadius,
+		m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 2.f),
+		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+}

@@ -1,0 +1,32 @@
+#pragma once
+#include "Game/Entity.hpp"
+#include "Engine/Math/IntVec2.hpp"
+
+//-----------------------------------------------------------------------------------------------
+class Scorpio : public Entity {
+public:
+	Scorpio(Vec2 startPos, float startOrientation);
+	~Scorpio() override = default;
+
+	void             Update(float deltaSeconds) override;
+	void             Render() const override;
+	void             Die() override;
+
+	void             RenderDebugInfo() const override;
+
+public:
+	static const int m_vertexNum = 12;
+
+	float            m_turretTargetAngle = 0.f;
+
+	bool             m_canSeePlayer = false;
+	bool             m_isShooting = false;
+	float            m_shootTimer = 0.f;
+
+	Vec2             m_hitPos;
+	IntVec2          m_hitTileCoords;
+
+private:
+	Vec2             m_toPlayer;
+	float            m_distanceToPlayer = 0.f;
+};

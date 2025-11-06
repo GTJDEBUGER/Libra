@@ -23,6 +23,10 @@ public:
 	Entity*  SpawnNewEntity(EntityType type, Vec2 const& position, float orientation);
 	void     AddEntityToMap(Entity& entity);
 	void     RemoveEntityFromMap(Entity& entity);
+	bool     IsPointInSolidTile(Vec2 point);
+	bool     IsPointInReflectShield(Vec2 point, Vec2& out_hitNoraml);
+	bool     IsTileSolid(IntVec2 tileCoords);
+	bool     RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist, Vec2& out_hitPos, IntVec2& out_hitTileCoords);
 
 public:
 	std::vector<Tile>           m_tiles;
@@ -32,15 +36,11 @@ public:
 	RandomNumberGenerator*      m_randomNumberGenerator;
 	Player*                     m_player                 = nullptr;
 	Game*                       m_game                   = nullptr;
-	Texture*                    m_tileTexture            = nullptr;
-	SpriteSheet*                m_tileSpriteSheet        = nullptr;
 
 private:
-	void SetTileResources();
+	void InitialTileResources();
 	void CollideEntitiesVsEntities();
 	void CollideEntitiesVsWalls();
 	void CollideBulletsVsOthers();
-	bool IsPointInSolidTile(Vec2 point);
-	bool IsTileSolid(IntVec2 tileCoords);
-	bool RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist, Vec2& out_hitPos, IntVec2& out_hitTileCoords);
+	void CollectGarbage();
 };

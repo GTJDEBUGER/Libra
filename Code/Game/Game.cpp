@@ -24,14 +24,19 @@ Game::Game()
 	m_screenCamera = new Camera(Vec2(0.f, 0.f), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y));
 	m_randomGenerator = new RandomNumberGenerator();
 
-	m_map = new Map(this, IntVec2(MAP_WIDTH, MAP_HEIGHT));
+	for(int i = 0; i < GAME_MAX_MAPS; i++) {
+		m_maps[i] = new Map(this, IntVec2(50, 50));
+	}
+	m_curMap = m_maps[0];
 }
 
 //---------------------------------------------------------------------------------------------------
 Game::~Game()
 {
-	delete m_map;
-	m_map = nullptr;
+	for (int i = 0; i < GAME_MAX_MAPS; i++) {
+		delete m_maps[i];
+		m_maps[i] = nullptr;
+	}
 
 	delete m_randomGenerator;
 	m_randomGenerator = nullptr;
@@ -76,7 +81,7 @@ void Game::Update(float deltaSeconds)
 	//Update game mode
 	if (m_curGameState == GAME_PLAYING_MODE) {
 		g_engine->m_audio->SetSoundPlaybackSpeed(g_app->m_playBGMPlaybackID, g_app->m_timeScale);
-		m_map->Update(deltaSeconds);
+		m_curMap->Update(deltaSeconds);
 		UpdateCameras(deltaSeconds);
 	}
 	
@@ -96,7 +101,7 @@ void Game::Render() const
 		//For GameScene
 		g_engine->m_renderer->BeginCamera(*m_worldCamera);
 
-		m_map->Render();
+		m_curMap->Render();
 
 		g_engine->m_renderer->EndCamera(*m_worldCamera);
 
@@ -166,7 +171,7 @@ void Game::RenderDebugInfo() const {
 		//For GameScene
 		g_engine->m_renderer->BeginCamera(*m_worldCamera);
 
-		m_map->RenderDebugInfo();
+		m_curMap->RenderDebugInfo();
 
 		g_engine->m_renderer->EndCamera(*m_worldCamera);
 

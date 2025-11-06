@@ -1,0 +1,145 @@
+#include "Game/Bullet.hpp"
+#include "Game/GameCommon.hpp"
+#include "Game/App.hpp"
+#include "Game/Map.hpp"
+#include "Game/Game.hpp"
+#include "Engine/Core/Engine.hpp"
+#include "Engine/Renderer/Renderer.hpp"
+#include "Engine/Renderer/Texture.hpp"
+#include "Engine/Math/RandomNumberGenerator.hpp"
+
+//-----------------------------------------------------------------------------------------------
+Bullet::Bullet(Vec2 const& position, float orientation, EntityType bulletType) : Entity(position, orientation) {
+	m_type = bulletType;
+	m_isPushedByEntities = false;
+	m_doesPushEntities = false;
+	m_isPushedByWalls = false;
+	m_isHitByBullets = false;
+	
+	switch (m_type)
+	{
+	case ENTITY_TYPE_GOOD_BULLET:
+		m_physicsRadius = BULLET_PHYSICS_RADIUS;
+		m_cosmeticRadius = BULLET_COSMETIC_RADIUS;
+		m_faction = ENTITY_FACTION_GOOD;
+		m_velocity = GetForwardVector() * BULLET_GOOD_SPEED;
+		m_health = 3;
+		break;
+	case ENTITY_TYPE_EVIL_BULLET:
+		m_physicsRadius = BULLET_PHYSICS_RADIUS;
+		m_cosmeticRadius = BULLET_COSMETIC_RADIUS;
+		m_faction = ENTITY_FACTION_EVIL;
+		m_velocity = GetForwardVector() * BULLET_EVIL_SPEED;
+		m_health = 1;
+		break;
+	case ENTITY_TYPE_GOOD_BOLT:
+		m_physicsRadius = BOLT_PHYSICS_RADIUS;
+		m_cosmeticRadius = BOLT_COSMETIC_RADIUS;
+		m_faction = ENTITY_FACTION_GOOD;
+		m_velocity = GetForwardVector() * BOLT_GOOD_SPEED;
+		m_health = 1;
+		break;
+	case ENTITY_TYPE_EVIL_BOLT:
+		m_physicsRadius = BOLT_PHYSICS_RADIUS;
+		m_cosmeticRadius = BOLT_COSMETIC_RADIUS;
+		m_faction = ENTITY_FACTION_EVIL;
+		m_velocity = GetForwardVector() * BOLT_EVIL_SPEED;
+		m_health = 1;
+		break;
+	default:
+		m_faction = ENTITY_FACTION_UNDEFINED;
+		break;
+	}
+
+	m_localMesh = new Vertex[m_vertexNum];
+	m_localMesh[0] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[1] = Vertex(Vec3(0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 1));
+	m_localMesh[2] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+
+	m_localMesh[3] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
+	m_localMesh[4] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
+	m_localMesh[5] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0));
+}
+
+//-----------------------------------------------------------------------------------------------
+void Bullet::Update(float deltaSeconds) {
+	Vec2 nextPosition = m_position + m_velocity * deltaSeconds;
+	bool hasHitWall = g_app->m_game->m_curMap->IsPointInSolidTile(nextPosition);
+	Vec2 reflectShieldNormal;
+	bool hasHitReflectShield = g_app->m_game->m_curMap->IsPointInReflectShield(nextPosition, reflectShieldNormal);
+
+	if (!hasHitWall && !hasHitReflectShield) {
+		m_position = nextPosition;
+	}
+	else if(hasHitWall){
+		IntVec2 hitTileCoords = IntVec2(static_cast<int>(nextPosition.x / TILE_SIZE), static_cast<int>(nextPosition.y / TILE_SIZE));
+		IntVec2 currentTileCoords = IntVec2(static_cast<int>(m_position.x / TILE_SIZE), static_cast<int>(m_position.y / TILE_SIZE));
+		IntVec2 hitNormal = currentTileCoords - hitTileCoords;
+		Vec2 spreadReflectNormal = hitNormal.GetVec2().GetNormalized().GetRotatedByDegrees(g_app->m_game->m_randomGenerator->RollRandomFloatInRange(-BULLET_GOOD_RANDOM_SPREAD, BULLET_GOOD_RANDOM_SPREAD));
+		m_velocity.Reflect(spreadReflectNormal);
+		m_orientationDegrees = m_velocity.GetOrientationDegrees();
+		m_position += m_velocity * deltaSeconds;
+
+		m_health--;
+	}
+	else if (hasHitReflectShield) {
+		m_velocity.Reflect(reflectShieldNormal);
+		m_orientationDegrees = m_velocity.GetOrientationDegrees();
+		m_position += m_velocity * deltaSeconds;
+
+		m_health--;
+	}
+
+	if (m_health <= 0) {
+		m_isGarbage = true;
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void Bullet::Render() const {
+	Vertex m_worldMesh[m_vertexNum];
+	for (int i = 0; i < m_vertexNum; i++)
+	{
+		m_worldMesh[i] = m_localMesh[i];
+	}
+	TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(2.f, 1.f), m_orientationDegrees, m_position);
+
+	Texture* bulletTex = nullptr;
+	switch (m_type)
+	{
+	case ENTITY_TYPE_GOOD_BULLET:
+		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/FriendlyBullet.png");
+		break;
+	case ENTITY_TYPE_EVIL_BULLET:
+		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyBullet.png");
+		break;
+	case ENTITY_TYPE_GOOD_BOLT:
+		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/FriendlyBolt.png");
+		break;
+	case ENTITY_TYPE_EVIL_BOLT:
+		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyBolt.png");
+		break;
+	default:
+		break;
+	}
+
+	g_engine->m_renderer->BindTexture(bulletTex);
+	g_engine->m_renderer->DrawVertexArray(m_vertexNum, m_worldMesh);
+}
+
+//-----------------------------------------------------------------------------------------------
+void Bullet::Die() {
+	m_isDead = true;
+
+	delete this;
+}
+
+//-----------------------------------------------------------------------------------------------
+void Bullet::RenderDebugInfo() const {
+	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticCircleColor, m_debugLineThickness);
+	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
+	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
+
+	DrawLine(m_position, m_position + m_velocity, m_debugVelocityColor, m_debugLineThickness);
+}

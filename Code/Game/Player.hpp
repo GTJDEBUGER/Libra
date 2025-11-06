@@ -23,6 +23,10 @@ public:
 	float            m_turretOrientation   = 0.f;
 	float            m_turretTargetAngle   = 0.f;
 
+	bool             m_isShooting          = false;
+	float            m_shootTimer          = 0.f;
+
 	bool             m_isNoClip            = false;
 	bool             m_isInvincible        = false;
+
 };

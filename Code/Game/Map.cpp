@@ -4,9 +4,14 @@
 #include "Game/App.hpp"
 #include "Game/Game.hpp"
 #include "Game/TileDefinition.hpp"
+#include "Game/Bullet.hpp"
+#include "Game/Scorpio.hpp"
+#include "Game/Leo.hpp"
+#include "Game/Aries.hpp"
 #include "Engine/Renderer/Camera.hpp"
 #include "Engine/Renderer/SpriteSheet.hpp"
 #include "Engine/Renderer/SpriteDefinition.hpp"
+#include "Engine/Renderer/Texture.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
 #include "Engine/Core/Vertex.hpp"
@@ -20,7 +25,9 @@ Map::Map(Game* game, IntVec2 dimentions) : m_game(game), m_dimentions(dimentions
 	m_randomNumberGenerator = new RandomNumberGenerator();
 
 	m_player = dynamic_cast<Player*>(SpawnNewEntity(ENTITY_TYPE_GOOD_PLAYER, Vec2(25.f, 25.f), 0.f));
-	SetTileResources();
+	SpawnNewEntity(ENTITY_TYPE_EVIL_SCORPIO, Vec2(55.f, 55.f), 0.f);
+	SpawnNewEntity(ENTITY_TYPE_EVIL_LEO, Vec2(55.f, 45.f), 0.f);
+	SpawnNewEntity(ENTITY_TYPE_EVIL_ARIES, Vec2(45.f, 55.f), 0.f);
 	SetDefaultMap();
 }
 
@@ -37,11 +44,14 @@ void Map::Update(float deltaSeconds) {
 		m_player->m_position + Vec2(m_game->m_numTilesInViewVertically * TILE_SIZE * 0.5f * VIEW_RATIO, m_game->m_numTilesInViewVertically * TILE_SIZE * 0.5f)
 	);
 	for (int i = 0; i < m_allEntities.size(); i++) {
-		m_allEntities[i]->Update(deltaSeconds);
+		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
+			m_allEntities[i]->Update(deltaSeconds);
 	}
 
 	CollideEntitiesVsEntities();
 	CollideEntitiesVsWalls();
+	CollideBulletsVsOthers();
+	CollectGarbage();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -49,21 +59,23 @@ void Map::Render() const {
 	//-------------------------------------------------------------------------------------------
 	std::vector<Vertex> vertsForRender;
 	for (int i = 0; i < m_tiles.size(); i++) {
-		AddVertexsForAABB2D(vertsForRender, m_tiles[i].m_tileMesh, TileDefinition::s_definitions[m_tiles[i].m_type].m_tintColor, TileDefinition::s_definitions[m_tiles[i].m_type].m_spriteUV);
+		AddVertexsForAABB2D(vertsForRender, m_tiles[i].GetWorldMesh(), TileDefinition::s_definitions[m_tiles[i].m_type].m_tintColor, TileDefinition::s_definitions[m_tiles[i].m_type].m_spriteUV);
 	}
-	g_engine->m_renderer->BindTexture(m_tileTexture);
+	g_engine->m_renderer->BindTexture(g_app->m_tileTexture);
 	g_engine->m_renderer->DrawVertexArray(static_cast<int>(vertsForRender.size()), vertsForRender.data());
 
 	//-------------------------------------------------------------------------------------------
 	for (int i = 0; i < m_allEntities.size(); i++) {
-		m_allEntities[i]->Render();
+		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
+			m_allEntities[i]->Render();
 	}
 }
 
 //-----------------------------------------------------------------------------------------------
 void Map::RenderDebugInfo() const {
 	for (int i = 0; i < m_allEntities.size(); i++) {
-		m_allEntities[i]->RenderDebugInfo();
+		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
+			m_allEntities[i]->RenderDebugInfo();
 	}
 }
 
@@ -94,14 +106,25 @@ Entity* Map::SpawnNewEntity(EntityType type, Vec2 const& position, float orienta
 		newEntity = new Player(position, orientation);
 		break;
 	case ENTITY_TYPE_EVIL_SCORPIO:
+		newEntity = new Scorpio(position, orientation);
 		break;
 	case ENTITY_TYPE_EVIL_LEO:
+		newEntity = new Leo(position, orientation);
 		break;
 	case ENTITY_TYPE_EVIL_ARIES:
+		newEntity = new Aries(position, orientation);
 		break;
 	case ENTITY_TYPE_GOOD_BULLET:
+		newEntity = new Bullet(position, orientation, ENTITY_TYPE_GOOD_BULLET);
 		break;
 	case ENTITY_TYPE_EVIL_BULLET:
+		newEntity = new Bullet(position, orientation, ENTITY_TYPE_EVIL_BULLET);
+		break;
+	case ENTITY_TYPE_GOOD_BOLT:
+		newEntity = new Bullet(position, orientation, ENTITY_TYPE_GOOD_BOLT);
+		break;
+	case ENTITY_TYPE_EVIL_BOLT:
+		newEntity = new Bullet(position, orientation, ENTITY_TYPE_EVIL_BOLT);
 		break;
 	default:
 		break;
@@ -251,40 +274,14 @@ void Map::SetDefaultMap() {
 }
 
 //-----------------------------------------------------------------------------------------------
-void Map::SetTileResources() {
-	m_tileTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
-	m_tileSpriteSheet = new SpriteSheet(*m_tileTexture, IntVec2(8, 8));
-
-	//TILE_TYPE_GRASS
-	TileDefinition::s_definitions.push_back(
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(56),
-			Rgba8(255,255,255,255),
-			false
-		)
-	);
-
-	//TILE_TYPE_STONE
-	TileDefinition::s_definitions.push_back(
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(26),
-			Rgba8(255, 255, 255, 255),
-			true
-		)
-	);
-}
-
-//-----------------------------------------------------------------------------------------------
 void Map::CollideEntitiesVsEntities() {
 	for (int i = 0; i < m_allEntities.size(); i++) {
-		if (m_allEntities[i]->m_type == ENTITY_TYPE_GOOD_BULLET ||
-			m_allEntities[i]->m_type == ENTITY_TYPE_EVIL_BULLET)
-			continue;
+		if (m_allEntities[i] == nullptr) continue;
+		if (m_allEntities[i]->m_isGarbage) continue;
 
 		for (int j = i + 1; j < m_allEntities.size(); j++) {
-			if (m_allEntities[j]->m_type == ENTITY_TYPE_GOOD_BULLET ||
-				m_allEntities[j]->m_type == ENTITY_TYPE_EVIL_BULLET)
-				continue;
+			if (m_allEntities[j] == nullptr) continue;
+			if (m_allEntities[j]->m_isGarbage) continue;
 
 			if (m_allEntities[i]->m_doesPushEntities && m_allEntities[i]->m_isPushedByEntities) {
 				if (m_allEntities[j]->m_doesPushEntities && m_allEntities[j]->m_isPushedByEntities) {
@@ -343,62 +340,59 @@ void Map::CollideEntitiesVsEntities() {
 //-----------------------------------------------------------------------------------------------
 void Map::CollideEntitiesVsWalls() {
 	for (int i = 0; i < m_allEntities.size(); i++) {
-		if (m_allEntities[i]->m_type == ENTITY_TYPE_GOOD_BULLET ||
-			m_allEntities[i]->m_type == ENTITY_TYPE_EVIL_BULLET)
-			continue;
-
-		if(m_allEntities[i]==m_player && m_player->m_isNoClip)
-			continue;
+		if (m_allEntities[i] == nullptr) continue;
+		if (m_allEntities[i]->m_isGarbage) continue;
+		if(m_allEntities[i]==m_player && m_player->m_isNoClip) continue;
 
 		if (m_allEntities[i]->m_isPushedByWalls) {
 			IntVec2 entityTileCoords = IntVec2(RoundDownToInt(m_allEntities[i]->m_position.x / TILE_SIZE), RoundDownToInt(m_allEntities[i]->m_position.y / TILE_SIZE));
 			Tile* nearbyTile = GetTileAt(entityTileCoords + IntVec2(1, 0));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(0, -1));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(-1, 0));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(0, 1));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(1, -1));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(-1, -1));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(-1, 1));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(1, 1));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
-					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->m_tileMesh);
+					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 		}
@@ -406,6 +400,154 @@ void Map::CollideEntitiesVsWalls() {
 }
 
 //-----------------------------------------------------------------------------------------------
+void Map::CollideBulletsVsOthers() {
+	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_GOOD_BULLET].size(); i++) {
+		if(m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]==nullptr) break;
+
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j]->m_physicsRadius
+				)) {
+				m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_isGarbage = true;
+				break;
+			}
+		}
+		if(m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_isGarbage) continue;
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_EVIL_LEO].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j]->m_physicsRadius
+			)) {
+				m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_isGarbage = true;
+				break;
+			}
+		}
+		if (m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_isGarbage) continue;
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_EVIL_ARIES].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j]->m_physicsRadius
+			)) {
+				m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_GOOD_BULLET][i]->m_isGarbage = true;
+				break;
+			}
+		}
+	}
+
+	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_GOOD_BOLT].size(); i++) {
+		if (m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i] == nullptr) break;
+
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j]->m_physicsRadius
+			)) {
+				m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_isGarbage = true;
+				break;
+			}
+		}
+		if (m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_isGarbage) continue;
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_EVIL_LEO].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j]->m_physicsRadius
+			)) {
+				m_entityListsByType[ENTITY_TYPE_EVIL_LEO][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_isGarbage = true;
+				break;
+			}
+		}
+		if (m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_isGarbage) continue;
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_EVIL_ARIES].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j]->m_physicsRadius
+			)) {
+				m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_GOOD_BOLT][i]->m_isGarbage = true;
+				break;
+			}
+		}
+	}
+
+	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_EVIL_BULLET].size(); i++) {
+		if (m_entityListsByType[ENTITY_TYPE_EVIL_BULLET][i] == nullptr) break;
+
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_EVIL_BULLET][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_BULLET][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j]->m_physicsRadius
+			)) {
+				m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_EVIL_BULLET][i]->m_isGarbage = true;
+				break;
+			}
+		}
+	}
+
+	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_EVIL_BOLT].size(); i++) {
+		if (m_entityListsByType[ENTITY_TYPE_EVIL_BOLT][i] == nullptr) break;
+
+		for (int j = 0; j < m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER].size(); j++) {
+			if (m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_EVIL_BOLT][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_EVIL_BOLT][i]->m_physicsRadius,
+				m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j]->m_physicsRadius
+			)) {
+				m_entityListsByType[ENTITY_TYPE_GOOD_PLAYER][j]->m_health--;
+				m_entityListsByType[ENTITY_TYPE_EVIL_BOLT][i]->m_isGarbage = true;
+				break;
+			}
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void Map::CollectGarbage() {
+	for (int i = 0; i < m_allEntities.size(); i++) {
+		if (m_allEntities[i] != nullptr && m_allEntities[i]->m_isGarbage) {
+			Entity* entityToRemove = m_allEntities[i];
+			RemoveEntityFromMap(*m_allEntities[i]);
+			entityToRemove->Die();
+		}
+	}
+}
 
 //-----------------------------------------------------------------------------------------------
 bool Map::IsPointInSolidTile(Vec2 point) {
@@ -414,6 +556,25 @@ bool Map::IsPointInSolidTile(Vec2 point) {
 	if (tile == nullptr)
 		return false;
 	return TileDefinition::s_definitions[tile->m_type].m_isSolid;
+}
+
+//-----------------------------------------------------------------------------------------------
+bool Map::IsPointInReflectShield(Vec2 point, Vec2& out_hitNoraml) {
+	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_EVIL_ARIES].size(); i++) {
+		if(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]==nullptr)	continue;
+
+		if (IsPointInsideOrientedSector2D(
+			point,
+			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position,
+			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_orientationDegrees,
+			ARIES_SHIELD_RANGE,
+			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius + 1.f
+			)){
+			out_hitNoraml = (point - m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position).GetNormalized();
+			return true;
+		}
+	}
+	return false;
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -437,5 +598,6 @@ bool Map::RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist, Vec2&
 		currentPos += forwardNormal * TILE_RAYCAST_OFFSET;
 		travelDist += TILE_RAYCAST_OFFSET;
 	}
+	out_hitPos = startPos + forwardNormal * maxDist;
 	return false;
 }

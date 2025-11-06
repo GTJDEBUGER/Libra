@@ -19,8 +19,9 @@ public:
 	~Tile() = default;
 	Tile(IntVec2 position, TileType type);
 
+	AABB2 GetWorldMesh() const;
+
 public:
-	IntVec2  m_sizedTileCoords;
-	TileType m_type;
-	AABB2    m_tileMesh;
+	IntVec2  m_sizedTileCoords = IntVec2(0, 0);
+	TileType m_type = TILE_TYPE_UNDEFINED;
 };

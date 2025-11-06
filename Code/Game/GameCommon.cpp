@@ -8,15 +8,15 @@
 #include "Engine/Renderer/Renderer.hpp"
 
 //-----------------------------------------------------------------------------------------------
-void DrawLine(Vec2 startPosition, Vec2 endPosition, Rgba8 lineCOlor, float thickness)
+void DrawLine(Vec2 startPosition, Vec2 endPosition, Rgba8 lineColor, float thickness)
 {
 	Vec2 forwardDir = (endPosition - startPosition).GetNormalized();
 	Vec2 leftDir = forwardDir.GetRotatedBy90Degrees().GetNormalized();
 
-	Vertex topLeft(startPosition.GetVec3() + ((leftDir-forwardDir) * (thickness / 2.f)).GetVec3(), lineCOlor, Vec2(0, 0));
-	Vertex downLeft(startPosition.GetVec3() - ((leftDir + forwardDir) * (thickness / 2.f)).GetVec3(), lineCOlor, Vec2(0, 0));
-	Vertex topRight(endPosition.GetVec3() + ((leftDir + forwardDir) * (thickness / 2.f)).GetVec3(), lineCOlor, Vec2(0, 0));
-	Vertex downRight(endPosition.GetVec3() - ((leftDir - forwardDir) * (thickness / 2.f)).GetVec3(), lineCOlor, Vec2(0, 0));
+	Vertex topLeft(startPosition.GetVec3() + ((leftDir-forwardDir) * (thickness / 2.f)).GetVec3(), lineColor, Vec2(0, 0));
+	Vertex downLeft(startPosition.GetVec3() - ((leftDir + forwardDir) * (thickness / 2.f)).GetVec3(), lineColor, Vec2(0, 0));
+	Vertex topRight(endPosition.GetVec3() + ((leftDir + forwardDir) * (thickness / 2.f)).GetVec3(), lineColor, Vec2(0, 0));
+	Vertex downRight(endPosition.GetVec3() - ((leftDir - forwardDir) * (thickness / 2.f)).GetVec3(), lineColor, Vec2(0, 0));
 
 	Vertex tempMesh[6];
 	tempMesh[0] = topLeft;
@@ -28,6 +28,69 @@ void DrawLine(Vec2 startPosition, Vec2 endPosition, Rgba8 lineCOlor, float thick
 
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray(6, tempMesh);
+}
+
+//-----------------------------------------------------------------------------------------------
+void DrawGradientLine(Vec2 startPosition, Vec2 endPosition, Rgba8 startColor, Rgba8 endColor, float thickness) {
+	Vec2 forwardDir = (endPosition - startPosition).GetNormalized();
+	Vec2 leftDir = forwardDir.GetRotatedBy90Degrees().GetNormalized();
+
+	Vertex topLeft(startPosition.GetVec3() + ((leftDir - forwardDir) * (thickness / 2.f)).GetVec3(), startColor, Vec2(0, 0));
+	Vertex downLeft(startPosition.GetVec3() - ((leftDir + forwardDir) * (thickness / 2.f)).GetVec3(), startColor, Vec2(0, 0));
+	Vertex topRight(endPosition.GetVec3() + ((leftDir + forwardDir) * (thickness / 2.f)).GetVec3(), endColor, Vec2(0, 0));
+	Vertex downRight(endPosition.GetVec3() - ((leftDir - forwardDir) * (thickness / 2.f)).GetVec3(), endColor, Vec2(0, 0));
+
+	Vertex tempMesh[6];
+	tempMesh[0] = topLeft;
+	tempMesh[1] = topRight;
+	tempMesh[2] = downLeft;
+	tempMesh[3] = downLeft;
+	tempMesh[4] = topRight;
+	tempMesh[5] = downRight;
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray(6, tempMesh);
+}
+
+//-----------------------------------------------------------------------------------------------
+void DrawArc(Vec2 arcTip, Vec2 fwdDirection, float arcAngle, Rgba8 leftColor, Rgba8 fwdColor, Rgba8 rightColor, float thickness) {
+	for (int i = 0; i < DEBUG_DRAWRING_SUBDIVISION-1; i++) {
+		Rgba8 segmentStartColor = Rgba8(
+			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.r : fwdColor.r, 
+					    i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.r : rightColor.r, 
+						(float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.g : fwdColor.g,
+				        i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.g : rightColor.g,
+				        (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.b : fwdColor.b,
+				        i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.b : rightColor.b,
+				        (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.a : fwdColor.a,
+				        i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.a : rightColor.a,
+				        (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1))
+			);
+		Rgba8 segmentEndColor = Rgba8(
+			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.r : fwdColor.r,
+						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.r : rightColor.r,
+						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.g : fwdColor.g,
+						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.g : rightColor.g,
+						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.b : fwdColor.b,
+						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.b : rightColor.b,
+						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.a : fwdColor.a,
+						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.a : rightColor.a,
+						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1))
+		);
+		DrawGradientLine(
+			arcTip + fwdDirection.GetRotatedByDegrees(-arcAngle*0.5f + arcAngle * (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			arcTip + fwdDirection.GetRotatedByDegrees(-arcAngle * 0.5f + arcAngle * (float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			segmentStartColor,
+			segmentEndColor,
+			thickness
+			);
+	}
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -160,6 +223,81 @@ void DrawAABB(Vec2 buttomLeft, Vec2 topRight, Rgba8 leftColor, Rgba8 rightColor,
 	tempMesh[10] = Vertex(
 		buttomLeftV3,
 		leftColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[11] = Vertex(
+		centerV3,
+		centerColor,
+		Vec2(0.f, 0.f)
+	);
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray(12, tempMesh);
+}
+
+//-----------------------------------------------------------------------------------------------
+void DrawOBB(Vec2 const& center, Vec2 const& iBiasisNormal, Vec2 const& halfDimensions, Rgba8 startColor, Rgba8 endColor, Rgba8 centerColor){
+	Vec2 iBias = iBiasisNormal.GetNormalized() * halfDimensions.x;
+	Vec2 jBias = iBiasisNormal.GetRotatedBy90Degrees().GetNormalized() * halfDimensions.y;
+	Vertex tempMesh[12];
+	Vec3 centerV3 = center.GetVec3();
+	Vec3 buttomLeftV3 = (center - iBias - jBias).GetVec3();
+	Vec3 topLeftV3 = (center - iBias + jBias).GetVec3();
+	Vec3 topRightV3 = (center + iBias + jBias).GetVec3();
+	Vec3 buttomRightV3 = (center + iBias - jBias).GetVec3();
+	tempMesh[0] = Vertex(
+		buttomLeftV3,
+		startColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[1] = Vertex(
+		topLeftV3,
+		startColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[2] = Vertex(
+		centerV3,
+		centerColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[3] = Vertex(
+		topLeftV3,
+		startColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[4] = Vertex(
+		topRightV3,
+		endColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[5] = Vertex(
+		centerV3,
+		centerColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[6] = Vertex(
+		topRightV3,
+		endColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[7] = Vertex(
+		buttomRightV3,
+		endColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[8] = Vertex(
+		centerV3,
+		centerColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[9] = Vertex(
+		buttomRightV3,
+		endColor,
+		Vec2(0.f, 0.f)
+	);
+	tempMesh[10] = Vertex(
+		buttomLeftV3,
+		startColor,
 		Vec2(0.f, 0.f)
 	);
 	tempMesh[11] = Vertex(

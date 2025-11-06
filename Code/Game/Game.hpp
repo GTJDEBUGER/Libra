@@ -31,8 +31,9 @@ public:
 	Camera*                 m_worldCamera                = nullptr;
 	Camera*                 m_screenCamera               = nullptr;
 	RandomNumberGenerator*  m_randomGenerator            = nullptr;
-	Map*                    m_map                        = nullptr;
-
+	Map*                    m_curMap                     = nullptr;
+	Map*                    m_maps[GAME_MAX_MAPS];
+	int                     m_curMapIndex                = 0;
 	int                     m_numTilesInViewVertically   = 10;
 	int                     m_numTilesInViewVerticallyInitial = 10;
 

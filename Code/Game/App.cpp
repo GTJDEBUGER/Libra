@@ -3,6 +3,8 @@
 #include "Game/GameCommon.hpp"
 #include "Game/Player.hpp"
 #include "Game/Map.hpp"
+#include "Game/TileDefinition.hpp"
+#include "Engine/Renderer/SpriteSheet.hpp"
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/Time.hpp"
@@ -27,6 +29,8 @@ App::App()
 	m_lastFrameTime = static_cast<float>(GetCurrentTimeSeconds());
 
 	LoadAudioResources();
+	LoadTextureResources();
+	InitialTileResources();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -127,13 +131,13 @@ void App::HandlePlayerInput(){
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2)) {
 		SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
 		g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 1.f);
-		m_game->m_map->m_player->m_isInvincible = !m_game->m_map->m_player->m_isInvincible;
+		m_game->m_curMap->m_player->m_isInvincible = !m_game->m_curMap->m_player->m_isInvincible;
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3)) {
 		SoundID cheatAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Debug_TestAudio.mp3");
 		g_engine->m_audio->StartSound(cheatAudio, false, 1.0f, 0.0f, 1.f);
-		m_game->m_map->m_player->m_isNoClip = !m_game->m_map->m_player->m_isNoClip;
+		m_game->m_curMap->m_player->m_isNoClip = !m_game->m_curMap->m_player->m_isNoClip;
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F4)) {
@@ -144,7 +148,7 @@ void App::HandlePlayerInput(){
 
 		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
 			if (m_isViewEntireMap) {
-				m_game->m_numTilesInViewVertically = MAP_HEIGHT;
+				m_game->m_numTilesInViewVertically = m_game->m_curMap->m_dimentions.y;
 			}
 			else {
 				m_game->m_numTilesInViewVertically = m_game->m_numTilesInViewVerticallyInitial;
@@ -243,13 +247,13 @@ void App::HandlePlayerInput(){
 	}
 
 	if (targetDirection != Vec2(0,0)) {
-		m_game->m_map->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
-		m_game->m_map->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
-		m_game->m_map->m_player->m_bodyTargetAngle = targetDirection.GetOrientationDegrees();
+		m_game->m_curMap->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
+		m_game->m_curMap->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
+		m_game->m_curMap->m_player->m_bodyTargetAngle = targetDirection.GetOrientationDegrees();
 	}
 	else {
-		m_game->m_map->m_player->m_curBodySpeed = 0.f;
-		m_game->m_map->m_player->m_curBodyAngularSpeed = 0.f;
+		m_game->m_curMap->m_player->m_curBodySpeed = 0.f;
+		m_game->m_curMap->m_player->m_curBodyAngularSpeed = 0.f;
 	}
 
 	//-------------------------------------------------------------------------------------------
@@ -279,11 +283,26 @@ void App::HandlePlayerInput(){
 	}
 
 	if (targetDirection != Vec2(0, 0)) {
-		m_game->m_map->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
-		m_game->m_map->m_player->m_turretTargetAngle = targetDirection.GetOrientationDegrees();
+		m_game->m_curMap->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
+		m_game->m_curMap->m_player->m_turretTargetAngle = targetDirection.GetOrientationDegrees();
 	}
 	else {
-		m_game->m_map->m_player->m_curTurretAngularSpeed = 0.f;
+		m_game->m_curMap->m_player->m_curTurretAngularSpeed = 0.f;
+	}
+
+	//-------------------------------------------------------------------------------------------
+	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE)) {
+		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+			if (!m_game->m_curMap->m_player->m_isShooting) {
+				m_game->m_curMap->m_player->m_shootTimer = PLAYER_SHOOT_INTERVAL;
+			}
+			m_game->m_curMap->m_player->m_isShooting = true;
+		}
+	}
+	if (g_engine->m_input->WasKeyJustReleased(KEYCODE_SPACE)) {
+		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+			m_game->m_curMap->m_player->m_isShooting = false;
+		}
 	}
 
 	//Xbox controller input
@@ -301,22 +320,37 @@ void App::HandlePlayerInput(){
 
 		//-------------------------------------------------------------------------------------------
 		if (g_engine->m_input->GetController(0).GetLeftStick().GetMagnitude() > 0.f) {
-			m_game->m_map->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
-			m_game->m_map->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
-			m_game->m_map->m_player->m_bodyTargetAngle = g_engine->m_input->GetController(0).GetLeftStick().GetPosition().GetOrientationDegrees();
+			m_game->m_curMap->m_player->m_curBodySpeed = g_engine->m_input->GetController(0).GetLeftStick().GetMagnitude() * PLAYER_MAX_MOVE_SPEED;
+			m_game->m_curMap->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
+			m_game->m_curMap->m_player->m_bodyTargetAngle = g_engine->m_input->GetController(0).GetLeftStick().GetPosition().GetOrientationDegrees();
 		}
 		else {
-			m_game->m_map->m_player->m_curBodySpeed = 0;
-			m_game->m_map->m_player->m_curBodyAngularSpeed = 0;
+			m_game->m_curMap->m_player->m_curBodySpeed = 0;
+			m_game->m_curMap->m_player->m_curBodyAngularSpeed = 0;
 		}
 
 		//-------------------------------------------------------------------------------------------
 		if (g_engine->m_input->GetController(0).GetRightStick().GetMagnitude() > 0.f) {
-			m_game->m_map->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
-			m_game->m_map->m_player->m_turretTargetAngle = g_engine->m_input->GetController(0).GetRightStick().GetPosition().GetOrientationDegrees();
+			m_game->m_curMap->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
+			m_game->m_curMap->m_player->m_turretTargetAngle = g_engine->m_input->GetController(0).GetRightStick().GetPosition().GetOrientationDegrees();
 		}
 		else {
-			m_game->m_map->m_player->m_curTurretAngularSpeed = 0;
+			m_game->m_curMap->m_player->m_curTurretAngularSpeed = 0;
+		}
+
+		//-------------------------------------------------------------------------------------------
+		if (g_engine->m_input->GetController(0).GetRightTrigger() > 0.5f) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				if (!m_game->m_curMap->m_player->m_isShooting) {
+					m_game->m_curMap->m_player->m_shootTimer = PLAYER_SHOOT_INTERVAL;
+				}
+				m_game->m_curMap->m_player->m_isShooting = true;
+			}
+		}
+		if (g_engine->m_input->GetController(0).GetRightTrigger() < 0.5f) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				m_game->m_curMap->m_player->m_isShooting = false;
+			}
 		}
 	}
 }
@@ -335,4 +369,26 @@ void App::LoadTextureResources() {
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/PlayerTankBase.png");
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/PlayerTankTop.png");
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::InitialTileResources() {
+	m_tileTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
+	m_tileSpriteSheet = new SpriteSheet(*m_tileTexture, IntVec2(8, 8));
+
+	//TILE_TYPE_GRASS
+	TileDefinition::s_definitions[TILE_TYPE_GRASS] =
+		TileDefinition(
+			m_tileSpriteSheet->GetSpriteUVs(56),
+			Rgba8(255, 255, 255, 255),
+			false
+		);
+
+	//TILE_TYPE_STONE
+	TileDefinition::s_definitions[TILE_TYPE_STONE] =
+		TileDefinition(
+			m_tileSpriteSheet->GetSpriteUVs(26),
+			Rgba8(255, 255, 255, 255),
+			true
+		);
 }

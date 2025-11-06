@@ -3,6 +3,8 @@
 class App;
 class Game;
 class Camera;
+class Texture;
+class SpriteSheet;
 
 extern App* g_app;
 
@@ -31,6 +33,8 @@ public:
 	bool    m_isRunSingleStep              = false;
 	bool    m_isDrawDebugInfo              = false;
 	bool    m_isViewEntireMap              = false;
+	Texture* m_tileTexture                 = nullptr;
+	SpriteSheet* m_tileSpriteSheet         = nullptr;
 		    
 	size_t  m_attractBGMPlaybackID;
 	size_t  m_playBGMPlaybackID;
@@ -39,7 +43,8 @@ private:
 	void    HandlePlayerInput();
 	void    LoadAudioResources();
 	void    LoadTextureResources();
+	void	InitialTileResources();
 		    
 private:    
-	float   m_lastFrameTime               = 0.f;
+	float        m_lastFrameTime           = 0.f;
 };

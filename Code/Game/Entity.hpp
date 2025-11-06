@@ -15,6 +15,8 @@ enum EntityType {
 	ENTITY_TYPE_EVIL_ARIES,
 	ENTITY_TYPE_GOOD_BULLET,
 	ENTITY_TYPE_EVIL_BULLET,
+	ENTITY_TYPE_GOOD_BOLT,
+	ENTITY_TYPE_EVIL_BOLT,
 	ENTITY_TYPE_NUM
 };
 
@@ -64,12 +66,12 @@ public:
 
 	Vertex*               m_localMesh                                    = nullptr;
 
-	float                 m_debugLineThickness = 0.4f;
-	Rgba8                 m_debugCosmeticCircleColor = Rgba8(255, 0, 255, 255);
-	Rgba8                 m_debugPhysicsCircleColor = Rgba8(0, 255, 255, 255);
-	Rgba8                 m_debugForwardDirectionColor = Rgba8(255, 0, 0, 255);
-	Rgba8                 m_debugRightDirectionColor = Rgba8(0, 255, 0, 255);
-	Rgba8                 m_debugVelocityColor = Rgba8(255, 255, 0, 255);
+	float                 m_debugLineThickness                           = 0.2f;
+	Rgba8                 m_debugCosmeticCircleColor                     = Rgba8(255, 0, 255, 255);
+	Rgba8                 m_debugPhysicsCircleColor                      = Rgba8(0, 255, 255, 255);
+	Rgba8                 m_debugForwardDirectionColor                   = Rgba8(255, 0, 0, 255);
+	Rgba8                 m_debugRightDirectionColor                     = Rgba8(0, 255, 0, 255);
+	Rgba8                 m_debugVelocityColor                           = Rgba8(255, 255, 0, 255);
 };
 
 //-----------------------------------------------------------------------------------------------

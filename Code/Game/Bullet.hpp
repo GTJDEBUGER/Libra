@@ -1,0 +1,17 @@
+#pragma once
+#include "Game/Entity.hpp"
+
+//-----------------------------------------------------------------------------------------------
+class Bullet : public Entity{
+	public:
+	Bullet(Vec2 const& position, float orientation, EntityType bulletType);
+	~Bullet() override = default;
+
+	void Update(float deltaSeconds) override;
+	void Render() const override;
+	void Die() override;
+	void RenderDebugInfo() const override;
+
+public:
+	static const int m_vertexNum = 6;
+};
