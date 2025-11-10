@@ -1,6 +1,7 @@
 #pragma once
 #include "Game/Entity.hpp"
 #include "Engine/Math/IntVec2.hpp"
+#include "Engine/Math/MathUtils.hpp"
 
 //-----------------------------------------------------------------------------------------------
 class Aries : public Entity {
@@ -13,6 +14,7 @@ public:
 	void             Die() override;
 
 	void             RenderDebugInfo() const override;
+	void             GetDamage(int damage) override;
 
 public:
 	static const int m_vertexNum = 6;
@@ -23,8 +25,7 @@ public:
 	bool             m_isMove = false;
 	float            m_randomOrientationTimer = 0.f;
 
-	Vec2             m_hitPos;
-	IntVec2          m_hitTileCoords;
+	RaycastResult2D  m_raycastResult;
 
 private:
 	Vec2             m_toPlayer;

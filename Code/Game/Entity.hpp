@@ -41,6 +41,7 @@ public:
 	bool                  IsOffWorld() const;
 	Vec2                  GetForwardVector() const;
 	virtual void          RenderDebugInfo() const                        = 0;
+	virtual void          GetDamage(int damage)                          = 0;
 				          
 	bool                  TeleportFromBoundary();
 				          
@@ -63,6 +64,7 @@ public:
 	int                   m_health                                       = 1;
 	bool                  m_isDead                                       = false;
 	bool                  m_isGarbage                                    = false;
+	bool                  m_isDisable                                    = false;
 
 	Vertex*               m_localMesh                                    = nullptr;
 

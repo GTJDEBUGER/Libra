@@ -42,11 +42,17 @@ void Aries::Update(float deltaSeconds) {
 	}
 
 	//-------------------------------------------------------------------------------------------
-	m_toPlayer = g_app->m_game->m_curMap->m_player->m_position - m_position;
-	m_distanceToPlayer = m_toPlayer.GetLength();
+	if (!g_app->m_game->m_curMap->m_player->m_isDisable) {
+		m_toPlayer = g_app->m_game->m_curMap->m_player->m_position - m_position;
+		m_distanceToPlayer = m_toPlayer.GetLength();
 
-	if (!g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer, m_hitPos, m_hitTileCoords)) {
-		m_canSeePlayer = true;
+		m_raycastResult = g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer);
+		if (!m_raycastResult.m_didImpact) {
+			m_canSeePlayer = true;
+		}
+		else {
+			m_canSeePlayer = false;
+		}
 	}
 	else {
 		m_canSeePlayer = false;
@@ -101,7 +107,7 @@ void Aries::Render() const {
 
 	DrawArc(
 		m_position, 
-		Vec2::MakeFromPolarDegrees(m_orientationDegrees, m_physicsRadius), 
+		Vec2::MakeFromPolarDegrees(m_orientationDegrees, m_physicsRadius + ARIES_SHIELD_OFFSET),
 		ARIES_SHIELD_RANGE, 
 		Rgba8(255, 0, 0, 0),
 		Rgba8(255, 255, 200, 200),
@@ -111,7 +117,10 @@ void Aries::Render() const {
 
 //-----------------------------------------------------------------------------------------------
 void Aries::Die() {
+	SoundID diedAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDied.wav");
+	g_engine->m_audio->StartSound(diedAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
 
+	m_isDead = true;
 }
 
 //---------------------------------------------------------------------------------------------------
@@ -121,8 +130,8 @@ void Aries::RenderDebugInfo() const {
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
-	DrawLine(m_position, m_hitPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
-	DrawDisc(m_hitPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+	DrawLine(m_position, m_raycastResult.m_impactPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
+	DrawDisc(m_raycastResult.m_impactPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
 
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * (m_physicsRadius + 2.f),
@@ -130,4 +139,14 @@ void Aries::RenderDebugInfo() const {
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 2.f),
 		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+
+	DrawOrientedSector(m_position, m_orientationDegrees, ARIES_SHIELD_RANGE, m_physicsRadius + ARIES_SHIELD_OFFSET, Rgba8(255, 0, 0, 0), Rgba8(255, 0, 0, 255));
+}
+
+//-----------------------------------------------------------------------------------------------
+void Aries::GetDamage(int damage) {
+	SoundID hitAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyHit.wav");
+	g_engine->m_audio->StartSound(hitAudio, false, 0.6f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
+
+	m_health -= damage;
 }

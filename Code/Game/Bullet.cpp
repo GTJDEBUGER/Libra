@@ -7,6 +7,7 @@
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Renderer/Texture.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
+#include "Engine/Math/MathUtils.hpp"
 
 //-----------------------------------------------------------------------------------------------
 Bullet::Bullet(Vec2 const& position, float orientation, EntityType bulletType) : Entity(position, orientation) {
@@ -58,31 +59,52 @@ Bullet::Bullet(Vec2 const& position, float orientation, EntityType bulletType) :
 
 	m_localMesh[3] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
 	m_localMesh[4] = Vertex(Vec3(0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(1, 0));
-	m_localMesh[5] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0));
+	m_localMesh[5] = Vertex(Vec3(-0.5f, -0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 0)); 
+	
+	if (g_app->m_game->m_curMap->IsPointInSolidTile(m_position)) {
+		PushDiscOutOfFixedAABB2D(
+			m_position,
+			m_physicsRadius,
+			g_app->m_game->m_curMap->GetTileAtWorldPos(m_position)->GetWorldMesh()
+		);
+	}
+
+	g_app->m_game->m_curMap->PushPointOutOfReflectShield(m_position);
 }
 
 //-----------------------------------------------------------------------------------------------
 void Bullet::Update(float deltaSeconds) {
+	if (m_isGarbage) return;
+
 	Vec2 nextPosition = m_position + m_velocity * deltaSeconds;
 	bool hasHitWall = g_app->m_game->m_curMap->IsPointInSolidTile(nextPosition);
 	Vec2 reflectShieldNormal;
 	bool hasHitReflectShield = g_app->m_game->m_curMap->IsPointInReflectShield(nextPosition, reflectShieldNormal);
 
-	if (!hasHitWall && !hasHitReflectShield) {
+	if (!hasHitWall && !hasHitReflectShield && (m_type == ENTITY_TYPE_GOOD_BULLET || m_type == ENTITY_TYPE_GOOD_BOLT)) {
+			m_position = nextPosition;
+	}
+	else if (!hasHitWall && (m_type == ENTITY_TYPE_EVIL_BULLET || m_type == ENTITY_TYPE_EVIL_BOLT)) {
 		m_position = nextPosition;
 	}
 	else if(hasHitWall){
+		SoundID hitAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/BulletBounce.wav");
+		g_engine->m_audio->StartSound(hitAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.f, 1.2f));
+
 		IntVec2 hitTileCoords = IntVec2(static_cast<int>(nextPosition.x / TILE_SIZE), static_cast<int>(nextPosition.y / TILE_SIZE));
 		IntVec2 currentTileCoords = IntVec2(static_cast<int>(m_position.x / TILE_SIZE), static_cast<int>(m_position.y / TILE_SIZE));
 		IntVec2 hitNormal = currentTileCoords - hitTileCoords;
-		Vec2 spreadReflectNormal = hitNormal.GetVec2().GetNormalized().GetRotatedByDegrees(g_app->m_game->m_randomGenerator->RollRandomFloatInRange(-BULLET_GOOD_RANDOM_SPREAD, BULLET_GOOD_RANDOM_SPREAD));
+		Vec2 spreadReflectNormal = hitNormal.GetVec2().GetRotatedByDegrees(g_app->m_game->m_randomGenerator->RollRandomFloatInRange(-BULLET_GOOD_RANDOM_SPREAD, BULLET_GOOD_RANDOM_SPREAD)).GetNormalized();
 		m_velocity.Reflect(spreadReflectNormal);
 		m_orientationDegrees = m_velocity.GetOrientationDegrees();
 		m_position += m_velocity * deltaSeconds;
 
 		m_health--;
 	}
-	else if (hasHitReflectShield) {
+	else if (hasHitReflectShield && (m_type == ENTITY_TYPE_GOOD_BULLET || m_type == ENTITY_TYPE_GOOD_BOLT)) {
+		SoundID hitAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/BulletRicochet.wav");
+		g_engine->m_audio->StartSound(hitAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.f, 1.2f));
+
 		m_velocity.Reflect(reflectShieldNormal);
 		m_orientationDegrees = m_velocity.GetOrientationDegrees();
 		m_position += m_velocity * deltaSeconds;
@@ -97,6 +119,8 @@ void Bullet::Update(float deltaSeconds) {
 
 //-----------------------------------------------------------------------------------------------
 void Bullet::Render() const {
+	if (m_isGarbage) return;
+
 	Vertex m_worldMesh[m_vertexNum];
 	for (int i = 0; i < m_vertexNum; i++)
 	{
@@ -130,16 +154,20 @@ void Bullet::Render() const {
 //-----------------------------------------------------------------------------------------------
 void Bullet::Die() {
 	m_isDead = true;
-
-	delete this;
 }
 
 //-----------------------------------------------------------------------------------------------
 void Bullet::RenderDebugInfo() const {
+
 	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticCircleColor, m_debugLineThickness);
 	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
-	DrawLine(m_position, m_position + m_velocity, m_debugVelocityColor, m_debugLineThickness);
+	//DrawLine(m_position, m_position + m_velocity, m_debugVelocityColor, m_debugLineThickness);
+}
+
+//-----------------------------------------------------------------------------------------------
+void Bullet::GetDamage(int damage) {
+	m_health -= damage;
 }

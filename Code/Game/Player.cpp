@@ -7,6 +7,7 @@
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Math/MathUtils.hpp"
 #include "Engine/Math/AABB2.hpp"
+#include "Engine/Math/RandomNumberGenerator.hpp"
 
 //-----------------------------------------------------------------------------------------------
 Player::Player(Vec2 startPos, float startOrientation) : Entity(startPos, startOrientation) {
@@ -42,6 +43,20 @@ Player::Player(Vec2 startPos, float startOrientation) : Entity(startPos, startOr
 
 //-----------------------------------------------------------------------------------------------
 void Player::Update(float deltaSeconds) {
+	if (m_isDisable) {
+		m_gameOverTimer += deltaSeconds;
+		if(m_gameOverTimer >= GAME_GAMEOVER_DELAY) {
+			g_app->m_game->SetNextGameState(GAME_GAMEOVER_MODE);
+		}
+		return;
+	}
+
+	if(m_health <= 0) {
+		Die();
+		m_isDisable = true;
+		return;
+	}
+
 	m_orientationDegrees = GetTurnedTowardDegrees(m_orientationDegrees, m_bodyTargetAngle, m_curBodyAngularSpeed * deltaSeconds);
 	m_turretOrientation = GetTurnedTowardDegrees(m_orientationDegrees + m_turretOrientation, m_turretTargetAngle, m_curTurretAngularSpeed * deltaSeconds);
 	m_turretOrientation -= m_orientationDegrees;
@@ -53,9 +68,14 @@ void Player::Update(float deltaSeconds) {
 		m_shootTimer += deltaSeconds;
 		if (m_shootTimer >= PLAYER_SHOOT_INTERVAL) {
 			m_shootTimer = 0.f;
+
+			SoundID shootAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/PlayerShootNormal.ogg");
+			g_engine->m_audio->StartSound(shootAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.0f, 1.1f));
+
+			Vec2 shootPos = m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * (m_physicsRadius + PLAYER_SHOOT_OFFSET);
 			g_app->m_game->m_curMap->SpawnNewEntity(
-				ENTITY_TYPE_GOOD_BULLET, 
-				m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * (m_physicsRadius + 0.5f), 
+				ENTITY_TYPE_GOOD_BULLET,
+				shootPos,
 				m_orientationDegrees + m_turretOrientation
 			);
 		}
@@ -64,6 +84,8 @@ void Player::Update(float deltaSeconds) {
 
 //-----------------------------------------------------------------------------------------------
 void Player::Render() const {
+	if (m_isDisable) return;
+
 	Vertex m_worldMesh[m_vertexNum];
 	for (int i = 0; i < m_vertexNum; i++)
 	{
@@ -96,7 +118,7 @@ void Player::Render() const {
 
 //-----------------------------------------------------------------------------------------------
 void Player::Die() {
-
+	m_gameOverTimer = 0.f;
 }
 
 //---------------------------------------------------------------------------------------------------
@@ -121,4 +143,19 @@ void Player::RenderDebugInfo() const {
 		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
 
 	DrawLine(m_position, m_position + m_velocity, m_debugVelocityColor, m_debugLineThickness);
+}
+
+//-----------------------------------------------------------------------------------------------
+void Player::GetDamage(int damage) {
+	if (m_isInvincible) return;
+
+	SoundID hitAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/PlayerHit.wav");
+	g_engine->m_audio->StartSound(hitAudio, false, 0.6f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.0f));
+	m_health -= damage;
+}
+
+//-----------------------------------------------------------------------------------------------
+void Player::Respawn() {
+	m_health = 10;
+	m_isDisable = false;
 }

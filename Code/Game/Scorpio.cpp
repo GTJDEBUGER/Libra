@@ -8,6 +8,8 @@
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Math/MathUtils.hpp"
 #include "Engine/Math/AABB2.hpp"
+#include "Engine/Math/RandomNumberGenerator.hpp"
+
 //-----------------------------------------------------------------------------------------------
 Scorpio::Scorpio(Vec2 startPos, float startOrientation) : Entity(startPos, startOrientation) {
 	m_type = ENTITY_TYPE_EVIL_SCORPIO;
@@ -48,12 +50,18 @@ void Scorpio::Update(float deltaSeconds) {
 	}
 
 	//-------------------------------------------------------------------------------------------
-	m_toPlayer = g_app->m_game->m_curMap->m_player->m_position - m_position;
-	m_distanceToPlayer = m_toPlayer.GetLength();
+	if (!g_app->m_game->m_curMap->m_player->m_isDisable) {
+		m_toPlayer = g_app->m_game->m_curMap->m_player->m_position - m_position;
+		m_distanceToPlayer = m_toPlayer.GetLength();
 
-	if(!g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer, m_hitPos, m_hitTileCoords)){
-		m_canSeePlayer = true;
-		m_turretTargetAngle = m_toPlayer.GetOrientationDegrees();
+		m_raycastResult = g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer);
+		if (!m_raycastResult.m_didImpact) {
+			m_canSeePlayer = true;
+			m_turretTargetAngle = m_toPlayer.GetOrientationDegrees();
+		}
+		else {
+			m_canSeePlayer = false;
+		}
 	}
 	else {
 		m_canSeePlayer = false;
@@ -82,6 +90,10 @@ void Scorpio::Update(float deltaSeconds) {
 		m_shootTimer += deltaSeconds;
 		if (m_shootTimer >= SCORPIO_SHOOT_INTERVAL) {
 			m_shootTimer = 0.f;
+
+			SoundID shootAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyShoot.wav");
+			g_engine->m_audio->StartSound(shootAudio, false, 0.6f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.0f, 1.2f));
+
 			g_app->m_game->m_curMap->SpawnNewEntity(
 				ENTITY_TYPE_EVIL_BOLT,
 				m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 0.5f),
@@ -120,21 +132,22 @@ void Scorpio::Render() const {
 	g_engine->m_renderer->DrawVertexArray(ScorpioVerts);
 
 	Vec2 muzzlePos = m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 1.f);
-	Vec2 indicateLineHitPos;
-	IntVec2 indicateLineHitTileCoords;
-	g_app->m_game->m_curMap->RaycastVsTiles(muzzlePos, Vec2::MakeFromPolarDegrees(m_orientationDegrees), SCORPIO_MAX_INDICATE_DISTANCE, indicateLineHitPos, indicateLineHitTileCoords);
+	RaycastResult2D tempRaycastResult = g_app->m_game->m_curMap->RaycastVsTiles(muzzlePos, Vec2::MakeFromPolarDegrees(m_orientationDegrees), SCORPIO_MAX_INDICATE_DISTANCE);
 	DrawGradientLine(
 		muzzlePos,
-		indicateLineHitPos,
+		tempRaycastResult.m_impactPos,
 		Rgba8(255, 0, 0, 255),
-		Rgba8(255, 0, 0, static_cast<unsigned char>(255.f * GetClamped(1.f - ((indicateLineHitPos - muzzlePos).GetLength() / SCORPIO_MAX_INDICATE_DISTANCE), 0.f, 1.f))),
+		Rgba8(255, 0, 0, static_cast<unsigned char>(255.f * GetClamped(1.f - ((tempRaycastResult.m_impactPos - muzzlePos).GetLength() / SCORPIO_MAX_INDICATE_DISTANCE), 0.f, 1.f))),
 		SCORPIO_INDICATE_THICKNESS
 	);
 }
 
 //-----------------------------------------------------------------------------------------------
 void Scorpio::Die() {
+	SoundID diedAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDied.wav");
+	g_engine->m_audio->StartSound(diedAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
 
+	m_isDead = true;
 }
 
 //---------------------------------------------------------------------------------------------------
@@ -144,8 +157,8 @@ void Scorpio::RenderDebugInfo() const {
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
-	DrawLine(m_position, m_hitPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
-	DrawDisc(m_hitPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+	DrawLine(m_position, m_raycastResult.m_impactPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
+	DrawDisc(m_raycastResult.m_impactPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
 
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * (m_physicsRadius + 2.f),
@@ -153,4 +166,12 @@ void Scorpio::RenderDebugInfo() const {
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 2.f),
 		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+}
+
+//-----------------------------------------------------------------------------------------------
+void Scorpio::GetDamage(int damage) {
+	SoundID hitAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyHit.wav");
+	g_engine->m_audio->StartSound(hitAudio, false, 0.6f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
+
+	m_health -= damage;
 }

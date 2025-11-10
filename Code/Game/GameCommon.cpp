@@ -159,6 +159,35 @@ void DrawDisc(Vec2 centre, float radius, Rgba8 outerColor, Rgba8 innerColor) {
 }
 
 //-----------------------------------------------------------------------------------------------
+void DrawOrientedSector(Vec2 tip, float fwdDegrees, float apertureDegree, float sectionRadius, Rgba8 tipColor, Rgba8 edgeColor)
+{
+	const int NUM_SEGMENTS = DEBUG_DRAWRING_SUBDIVISION;
+	Vertex tempMesh[DEBUG_DRAWRING_SUBDIVISION * 3];
+
+	float halfAperture = apertureDegree * 0.5f;
+	float startAngle = fwdDegrees - halfAperture;
+	float angleIncrement = apertureDegree / (float)NUM_SEGMENTS;
+
+	for (int i = 0; i < NUM_SEGMENTS; ++i) {
+		float angle0 = startAngle + i * angleIncrement;
+		float angle1 = startAngle + (i + 1) * angleIncrement;
+
+		Vec2 point0 = Vec2(tip.x + sectionRadius * CosDegrees(angle0),
+			tip.y + sectionRadius * SinDegrees(angle0));
+		Vec2 point1 = Vec2(tip.x + sectionRadius * CosDegrees(angle1),
+			tip.y + sectionRadius * SinDegrees(angle1));
+
+		int triIndex = i * 3;
+		tempMesh[triIndex + 0] = Vertex(point0.GetVec3(), edgeColor, Vec2(0.f, 0.f));
+		tempMesh[triIndex + 1] = Vertex(point1.GetVec3(), edgeColor, Vec2(0.f, 0.f));
+		tempMesh[triIndex + 2] = Vertex(tip.GetVec3(), tipColor, Vec2(0.f, 0.f));
+	}
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray(NUM_SEGMENTS * 3, tempMesh);
+}
+
+//-----------------------------------------------------------------------------------------------
 void DrawAABB(Vec2 buttomLeft, Vec2 topRight, Rgba8 leftColor, Rgba8 rightColor, Rgba8 centerColor) {
 	Vertex tempMesh[12];
 	Vec3 centerV3 = ((buttomLeft + topRight) * 0.5f).GetVec3();

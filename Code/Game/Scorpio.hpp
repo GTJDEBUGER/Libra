@@ -1,6 +1,7 @@
 #pragma once
 #include "Game/Entity.hpp"
 #include "Engine/Math/IntVec2.hpp"
+#include "Engine/Math/MathUtils.hpp"
 
 //-----------------------------------------------------------------------------------------------
 class Scorpio : public Entity {
@@ -13,6 +14,7 @@ public:
 	void             Die() override;
 
 	void             RenderDebugInfo() const override;
+	void 		     GetDamage(int damage) override;
 
 public:
 	static const int m_vertexNum = 12;
@@ -23,8 +25,7 @@ public:
 	bool             m_isShooting = false;
 	float            m_shootTimer = 0.f;
 
-	Vec2             m_hitPos;
-	IntVec2          m_hitTileCoords;
+	RaycastResult2D  m_raycastResult;
 
 private:
 	Vec2             m_toPlayer;

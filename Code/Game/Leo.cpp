@@ -43,11 +43,17 @@ void Leo::Update(float deltaSeconds) {
 	}
 
 	//-------------------------------------------------------------------------------------------
-	m_toPlayer = g_app->m_game->m_curMap->m_player->m_position - m_position;
-	m_distanceToPlayer = m_toPlayer.GetLength();
-
-	if (!g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer, m_hitPos, m_hitTileCoords)) {
-		m_canSeePlayer = true;
+	if (!g_app->m_game->m_curMap->m_player->m_isDisable) {
+		m_toPlayer = g_app->m_game->m_curMap->m_player->m_position - m_position;
+		m_distanceToPlayer = m_toPlayer.GetLength();
+		
+		m_raycastResult = g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer);
+		if (!m_raycastResult.m_didImpact) {
+			m_canSeePlayer = true;
+		}
+		else {
+			m_canSeePlayer = false;
+		}
 	}
 	else {
 		m_canSeePlayer = false;
@@ -97,6 +103,10 @@ void Leo::Update(float deltaSeconds) {
 		m_shootTimer += deltaSeconds;
 		if (m_shootTimer >= m_shootInterval) {
 			m_shootTimer = 0.f;
+
+			SoundID shootAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyShoot.wav");
+			g_engine->m_audio->StartSound(shootAudio, false, 0.6f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.0f, 1.2f));
+
 			m_shootInterval = g_app->m_game->m_randomGenerator->RollRandomFloatInRange(LEO_SHOOT_INTERVAL_MIN, LEO_SHOOT_INTERVAL_MAX);
 			g_app->m_game->m_curMap->SpawnNewEntity(
 				ENTITY_TYPE_EVIL_BULLET,
@@ -125,18 +135,22 @@ void Leo::Render() const {
 
 //-----------------------------------------------------------------------------------------------
 void Leo::Die() {
+	SoundID diedAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDied.wav");
+	g_engine->m_audio->StartSound(diedAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
 
+	m_isDead = true;
 }
 
 //---------------------------------------------------------------------------------------------------
 void Leo::RenderDebugInfo() const {
+
 	DrawCircle(m_position, m_cosmeticRadius, m_debugCosmeticCircleColor, m_debugLineThickness);
 	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
-	DrawLine(m_position, m_hitPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
-	DrawDisc(m_hitPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+	DrawLine(m_position, m_raycastResult.m_impactPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
+	DrawDisc(m_raycastResult.m_impactPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
 
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * (m_physicsRadius + 2.f),
@@ -144,4 +158,12 @@ void Leo::RenderDebugInfo() const {
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 2.f),
 		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
+}
+
+//-----------------------------------------------------------------------------------------------
+void Leo::GetDamage(int damage) {
+	SoundID hitAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyHit.wav");
+	g_engine->m_audio->StartSound(hitAudio, false, 0.6f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
+
+	m_health -= damage;
 }

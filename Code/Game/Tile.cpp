@@ -15,3 +15,11 @@ AABB2 Tile::GetWorldMesh() const {
 		Vec2(static_cast<float>(m_sizedTileCoords.x), static_cast<float>(m_sizedTileCoords.y)) + Vec2(TILE_SIZE, TILE_SIZE)
 	);
 }
+
+//-----------------------------------------------------------------------------------------------
+Vec2 Tile::GetCenterWorldPosition() const {
+	return Vec2(
+		static_cast<float>(m_sizedTileCoords.x) + (TILE_SIZE * 0.5f),
+		static_cast<float>(m_sizedTileCoords.y) + (TILE_SIZE * 0.5f)
+	);
+}

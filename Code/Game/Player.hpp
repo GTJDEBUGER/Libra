@@ -12,6 +12,8 @@ public:
 	void             Die() override;
 
 	void             RenderDebugInfo() const override;
+	void 		     GetDamage(int damage) override;
+	void             Respawn();
 
 public:
 	static const int m_vertexNum           = 12;
@@ -26,7 +28,8 @@ public:
 	bool             m_isShooting          = false;
 	float            m_shootTimer          = 0.f;
 
+	float            m_gameOverTimer       = 0.f;
+
 	bool             m_isNoClip            = false;
 	bool             m_isInvincible        = false;
-
 };

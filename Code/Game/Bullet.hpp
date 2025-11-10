@@ -10,7 +10,9 @@ class Bullet : public Entity{
 	void Update(float deltaSeconds) override;
 	void Render() const override;
 	void Die() override;
+
 	void RenderDebugInfo() const override;
+	void GetDamage(int damage) override;
 
 public:
 	static const int m_vertexNum = 6;
