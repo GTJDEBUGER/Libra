@@ -4,8 +4,9 @@
 #include "Game/Player.hpp"
 #include "Game/Map.hpp"
 #include "Game/TileDefinition.hpp"
-#include "Engine/Renderer/SpriteSheet.hpp"
 
+#include "Engine/Renderer/SpriteSheet.hpp"
+#include "Engine/Renderer/BitmapFont.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/Time.hpp"
 #include "Engine//Renderer/Camera.hpp"
@@ -13,16 +14,32 @@
 #include "Engine/Input/InputSystem.hpp"
 #include "Engine/Math/MathUtils.hpp"
 #include "Engine/Audio/AudioSystem.hpp"
+#include "Engine/Core/XmlUtils.hpp"
+#include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/NamedStrings.hpp"
+#include "ThirdParty/TinyXML2/tinyxml2.h"
 
 App* g_app = nullptr;
+BitmapFont* g_defaultFont = nullptr;
 
 //-----------------------------------------------------------------------------------------------
 App::App()
 {
+	XMLDocument doc;
+	doc.LoadFile("Data/GameConfig.xml");
+	for (XMLElement* i = doc.FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
+		g_gameConfigBlackboard.PopulateFromXmlElementAttributes(*i);
+	}
+
 	EngineConfig config;
-	config.m_windowConfig.m_clientAspect = 2.f;
-	config.m_windowConfig.m_windowTitle = "SD1-A06: Libra Prototype";
+	config.m_windowConfig.m_clientAspect = g_gameConfigBlackboard.GetValue("windowAspect", 1.0f);
+	config.m_windowConfig.m_windowTitle = g_gameConfigBlackboard.GetValue("windowName", "FAILED_PARSE_GAMECONFIG");
 	new Engine(config);
+
+	TileDefinition::InitializeTileDefs();
+	MapConfig::InitializeMapConfigs();
+
+	g_defaultFont = g_engine->m_renderer->CreateOrGetBitmapFontFromFile("Data/Fonts/SquirrelFixedFont.png");
 
 	m_game = new Game();
 
@@ -30,7 +47,6 @@ App::App()
 
 	LoadAudioResources();
 	LoadTextureResources();
-	InitialTileResources();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -75,11 +91,13 @@ void App::Update() {
 	float deltaSeconds = currentFrameTime - m_lastFrameTime;
 
 	m_timeScale = 1.f;
+	float debugSpeedupTimeScale = g_gameConfigBlackboard.GetValue("debugSpeedupTimescale", 1.f);
+	float debugSlowdownTimeScale = g_gameConfigBlackboard.GetValue("debugSlowdownTimescale", 1.f);
 	if (m_isSpeedUp) {
-		m_timeScale *= DEBUG_SPEEDUP_TIMESCALE;
+		m_timeScale *= debugSpeedupTimeScale;
 	}
 	if (m_isSlowDown) {
-		m_timeScale *= DEBUG_SLOWDOWN_TIMESCALE;
+		m_timeScale *= debugSlowdownTimeScale;
 	}
 	if (m_isPause) {
 		m_timeScale *= 0.f;
@@ -89,7 +107,7 @@ void App::Update() {
 		m_isRunSingleStep = false;
 		m_isPause = true;
 
-		m_timeScale =  (m_isSlowDown ? DEBUG_SLOWDOWN_TIMESCALE : 1.f) * (m_isSpeedUp ? DEBUG_SPEEDUP_TIMESCALE : 1.f);
+		m_timeScale =  (m_isSlowDown ? debugSlowdownTimeScale : 1.f) * (m_isSpeedUp ? debugSpeedupTimeScale : 1.f);
 	}
 
 	//-------------------------------------------------------------------------------------------
@@ -126,6 +144,9 @@ void App::HandlePlayerInput(){
 		SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
 		g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
 		m_isDrawDebugInfo = !m_isDrawDebugInfo;
+		if (!m_isDrawDebugInfo) {
+			m_heatMapDrawIndex = 0;
+		}
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2)) {
@@ -148,7 +169,7 @@ void App::HandlePlayerInput(){
 
 		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
 			if (m_isViewEntireMap) {
-				m_game->m_numTilesInViewVertically = m_game->m_curMap->m_config.dimentions.y;
+				m_game->m_numTilesInViewVertically = m_game->m_curMap->m_config->dimentions.y;
 			}
 			else {
 				m_game->m_numTilesInViewVertically = m_game->m_numTilesInViewVerticallyInitial;
@@ -156,6 +177,22 @@ void App::HandlePlayerInput(){
 		}
 	}
 	
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F6)) {
+		if (m_isDrawDebugInfo) {
+			bool checkFlag = true;
+			do {
+				m_heatMapDrawIndex++;
+				m_heatMapDrawIndex %= m_game->m_curMap->m_entityListsByFaction[ENTITY_FACTION_EVIL].size() + 1;
+				if (m_heatMapDrawIndex - 1 > -1 && m_game->m_curMap->m_entityListsByFaction[ENTITY_FACTION_EVIL][m_heatMapDrawIndex - 1] != nullptr) {
+					checkFlag = m_game->m_curMap->m_entityListsByFaction[ENTITY_FACTION_EVIL][m_heatMapDrawIndex - 1]->m_toTargetDistance == nullptr;
+				}
+				else {
+					break;
+				}
+			} while (checkFlag);
+		}
+	}
+
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8)) {
 		Shutdown();
 		m_isShutdown = true;
@@ -168,6 +205,13 @@ void App::HandlePlayerInput(){
 			g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
 
 			m_game->LoadNextMap();
+		}
+
+		if (m_isViewEntireMap) {
+			m_game->m_numTilesInViewVertically = m_game->m_curMap->m_config->dimentions.y;
+		}
+		else {
+			m_game->m_numTilesInViewVertically = m_game->m_numTilesInViewVerticallyInitial;
 		}
 	}
 
@@ -225,176 +269,20 @@ void App::HandlePlayerInput(){
 		m_isSpeedUp = false;
 	}
 
-	//Control Game
-	//-------------------------------------------------------------------------------------------
-	bool isKeyboardMove = false;
-	bool isKeyboardShoot = false;
-	bool isKeyboardAim = false;
+	if (m_game->m_curMap != nullptr) {
+		//Control Game
+		//-------------------------------------------------------------------------------------------
+		bool isKeyboardMove = false;
+		bool isKeyboardShoot = false;
+		bool isKeyboardAim = false;
 
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC)) {
-		if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
-			m_isQuitting = true;
-		}
-		else if(m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			if (m_isPause) {
-
-				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-				g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-
-				m_isPause = false;
-				m_game->SetNextGameState(GAME_ATTRACT_MODE);
-			}
-			else {
-
-				SoundID pauseAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Pause.mp3");
-				g_engine->m_audio->StartSound(pauseAudio, false, 1.0f, 0.0f, 1.0f);
-
-				m_isPause = true;
-			}
-		}
-		else if (m_game->GetCurGameState() == GAME_GAMEOVER_MODE) {
-			m_isPause = false;
-			m_game->SetNextGameState(GAME_ATTRACT_MODE);
-		}
-	}
-
-	//-------------------------------------------------------------------------------------------
-	Vec2 targetDirection = Vec2(0, 0);
-	if (g_engine->m_input->IsKeyDown('W')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(0, 1);
-		}
-	}
-
-	if (g_engine->m_input->IsKeyDown('A')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(-1, 0);
-		}
-	}
-
-	if (g_engine->m_input->IsKeyDown('S')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(0, -1);
-		}
-	}
-
-	if (g_engine->m_input->IsKeyDown('D')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(1, 0);
-		}
-	}
-
-	if (targetDirection != Vec2(0,0)) {
-		isKeyboardMove = true;
-		m_game->m_curMap->m_player->m_curBodySpeed = PLAYER_MAX_MOVE_SPEED;
-		m_game->m_curMap->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
-		m_game->m_curMap->m_player->m_bodyTargetAngle = targetDirection.GetOrientationDegrees();
-	}
-	else {
-		m_game->m_curMap->m_player->m_curBodySpeed = 0.f;
-		m_game->m_curMap->m_player->m_curBodyAngularSpeed = 0.f;
-	}
-
-	//-------------------------------------------------------------------------------------------
-	targetDirection = Vec2(0, 0);
-	if (g_engine->m_input->IsKeyDown('I')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(0, 1);
-		}
-	}
-
-	if (g_engine->m_input->IsKeyDown('J')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(-1, 0);
-		}
-	}
-
-	if (g_engine->m_input->IsKeyDown('K')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(0, -1);
-		}
-	}
-
-	if (g_engine->m_input->IsKeyDown('L')) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			targetDirection += Vec2(1, 0);
-		}
-	}
-
-	if (targetDirection != Vec2(0, 0)) {
-		isKeyboardAim = true;
-		m_game->m_curMap->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
-		m_game->m_curMap->m_player->m_turretTargetAngle = targetDirection.GetOrientationDegrees();
-	}
-	else {
-		m_game->m_curMap->m_player->m_curTurretAngularSpeed = 0.f;
-	}
-
-	//-------------------------------------------------------------------------------------------
-	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE)) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-			isKeyboardShoot = true;
-			if (!m_game->m_curMap->m_player->m_isShooting) {
-				m_game->m_curMap->m_player->m_shootTimer = PLAYER_SHOOT_INTERVAL;
-			}
-			m_game->m_curMap->m_player->m_isShooting = true;
-		}
-	}
-	if (g_engine->m_input->WasKeyJustReleased(KEYCODE_SPACE)) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE || m_game->GetCurGameState()==GAME_GAMEOVER_MODE) {
-			m_game->m_curMap->m_player->m_isShooting = false;
-		}
-	}
-
-	//-------------------------------------------------------------------------------------------
-	if (g_engine->m_input->WasKeyJustPressed('N')) {
-		if (m_game->m_curMap->m_player->m_isDisable && (m_game->GetCurGameState() == GAME_GAMEOVER_MODE || m_game->GetCurGameState() == GAME_PLAYING_MODE)) {
-			SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-			g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-
-			m_game->SetNextGameState(GAME_PLAYING_MODE);
-			m_game->m_curMap->m_player->Respawn();
-		}
-	}
-
-	//Xbox controller input
-	//-------------------------------------------------------------------------------------------
-	//Control Game
-	//-------------------------------------------------------------------------------------------
-	if (g_engine->m_input->GetController(0).IsConnected()) {
-		if (g_engine->m_input->GetController(0).WasButtonJustPressed(XboxButtonID::GAMEPAD_START)) {
-			if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
-				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-				g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-
-				delete m_game;
-				m_game = new Game();
-				m_game->SetNextGameState(GAME_PLAYING_MODE);
-			}
-			else if (m_game->m_curMap->m_player->m_isDisable && (m_game->GetCurGameState() == GAME_GAMEOVER_MODE || m_game->GetCurGameState() == GAME_PLAYING_MODE)) {
-				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-				g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-
-				m_game->SetNextGameState(GAME_PLAYING_MODE);
-				m_game->m_curMap->m_player->Respawn();
-			}
-			else if (m_game->GetCurGameState() == GAME_VICTORY_MODE) {
-				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-				g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-
-				m_isPause = false;
-				m_game->SetNextGameState(GAME_ATTRACT_MODE);
-			}
-
-		}
-
-		if (g_engine->m_input->GetController(0).WasButtonJustPressed(XboxButtonID::GAMEPAD_BACK)) {
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC)) {
 			if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
 				m_isQuitting = true;
 			}
 			else if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
-
 				if (m_isPause) {
+
 					SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
 					g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
 
@@ -402,6 +290,7 @@ void App::HandlePlayerInput(){
 					m_game->SetNextGameState(GAME_ATTRACT_MODE);
 				}
 				else {
+
 					SoundID pauseAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Pause.mp3");
 					g_engine->m_audio->StartSound(pauseAudio, false, 1.0f, 0.0f, 1.0f);
 
@@ -409,54 +298,211 @@ void App::HandlePlayerInput(){
 				}
 			}
 			else if (m_game->GetCurGameState() == GAME_GAMEOVER_MODE) {
-
-				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-				g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-
-				m_isPause = false;
-				m_game->SetNextGameState(GAME_ATTRACT_MODE);
-			}
-			else if (m_game->GetCurGameState() == GAME_VICTORY_MODE) {
-				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-				g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-
 				m_isPause = false;
 				m_game->SetNextGameState(GAME_ATTRACT_MODE);
 			}
 		}
 
 		//-------------------------------------------------------------------------------------------
-		if (g_engine->m_input->GetController(0).GetLeftStick().GetMagnitude() > 0.f) {
-			m_game->m_curMap->m_player->m_curBodySpeed = g_engine->m_input->GetController(0).GetLeftStick().GetMagnitude() * PLAYER_MAX_MOVE_SPEED;
-			m_game->m_curMap->m_player->m_curBodyAngularSpeed = PLAYER_MAX_TURN_SPEED;
-			m_game->m_curMap->m_player->m_bodyTargetAngle = g_engine->m_input->GetController(0).GetLeftStick().GetPosition().GetOrientationDegrees();
-		}
-		else if(!isKeyboardMove){
-			m_game->m_curMap->m_player->m_curBodySpeed = 0;
-			m_game->m_curMap->m_player->m_curBodyAngularSpeed = 0;
-		}
-
-		//-------------------------------------------------------------------------------------------
-		if (g_engine->m_input->GetController(0).GetRightStick().GetMagnitude() > 0.f) {
-			m_game->m_curMap->m_player->m_curTurretAngularSpeed = PLAYER_TURRET_MAX_TURN_SPEED;
-			m_game->m_curMap->m_player->m_turretTargetAngle = g_engine->m_input->GetController(0).GetRightStick().GetPosition().GetOrientationDegrees();
-		}
-		else if(!isKeyboardAim){
-			m_game->m_curMap->m_player->m_curTurretAngularSpeed = 0;
-		}
-
-		//-------------------------------------------------------------------------------------------
-		if (g_engine->m_input->GetController(0).GetRightTrigger() > 0.5f) {
+		Vec2 targetDirection = Vec2(0, 0);
+		if (g_engine->m_input->IsKeyDown('W')) {
 			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(0, 1);
+			}
+		}
+
+		if (g_engine->m_input->IsKeyDown('A')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(-1, 0);
+			}
+		}
+
+		if (g_engine->m_input->IsKeyDown('S')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(0, -1);
+			}
+		}
+
+		if (g_engine->m_input->IsKeyDown('D')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(1, 0);
+			}
+		}
+
+		if (targetDirection != Vec2(0, 0)) {
+			isKeyboardMove = true;
+			m_game->m_curMap->m_player->m_curBodySpeed = g_gameConfigBlackboard.GetValue("playerMaxMoveSpeed", 0.f);
+			m_game->m_curMap->m_player->m_curBodyAngularSpeed = g_gameConfigBlackboard.GetValue("playerMaxTurnSpeed", 0.f);
+			m_game->m_curMap->m_player->m_bodyTargetAngle = targetDirection.GetOrientationDegrees();
+		}
+		else {
+			m_game->m_curMap->m_player->m_curBodySpeed = 0.f;
+			m_game->m_curMap->m_player->m_curBodyAngularSpeed = 0.f;
+		}
+
+		//-------------------------------------------------------------------------------------------
+		targetDirection = Vec2(0, 0);
+		if (g_engine->m_input->IsKeyDown('I')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(0, 1);
+			}
+		}
+
+		if (g_engine->m_input->IsKeyDown('J')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(-1, 0);
+			}
+		}
+
+		if (g_engine->m_input->IsKeyDown('K')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(0, -1);
+			}
+		}
+
+		if (g_engine->m_input->IsKeyDown('L')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				targetDirection += Vec2(1, 0);
+			}
+		}
+
+		if (targetDirection != Vec2(0, 0)) {
+			isKeyboardAim = true;
+			m_game->m_curMap->m_player->m_curTurretAngularSpeed = g_gameConfigBlackboard.GetValue("playerTurrentMaxTurnSpeed", 0.f);
+			m_game->m_curMap->m_player->m_turretTargetAngle = targetDirection.GetOrientationDegrees();
+		}
+		else {
+			m_game->m_curMap->m_player->m_curTurretAngularSpeed = 0.f;
+		}
+
+		//-------------------------------------------------------------------------------------------
+		if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE)) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				isKeyboardShoot = true;
 				if (!m_game->m_curMap->m_player->m_isShooting) {
-					m_game->m_curMap->m_player->m_shootTimer = PLAYER_SHOOT_INTERVAL;
+					m_game->m_curMap->m_player->m_shootTimer = g_gameConfigBlackboard.GetValue("playerShootInterval", 0.f);
 				}
 				m_game->m_curMap->m_player->m_isShooting = true;
 			}
 		}
-		else if (g_engine->m_input->GetController(0).GetRightTrigger() < 0.5f && !isKeyboardShoot) {
-			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+		if (g_engine->m_input->WasKeyJustReleased(KEYCODE_SPACE)) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE || m_game->GetCurGameState() == GAME_GAMEOVER_MODE) {
 				m_game->m_curMap->m_player->m_isShooting = false;
+			}
+		}
+
+		//-------------------------------------------------------------------------------------------
+		if (g_engine->m_input->WasKeyJustPressed('N')) {
+			if (m_game->m_curMap->m_player->m_isDisable && (m_game->GetCurGameState() == GAME_GAMEOVER_MODE || m_game->GetCurGameState() == GAME_PLAYING_MODE)) {
+				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+				g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+
+				m_game->SetNextGameState(GAME_PLAYING_MODE);
+				m_game->m_curMap->m_player->Respawn();
+			}
+		}
+
+		//Xbox controller input
+		//-------------------------------------------------------------------------------------------
+		//Control Game
+		//-------------------------------------------------------------------------------------------
+		if (g_engine->m_input->GetController(0).IsConnected()) {
+			if (g_engine->m_input->GetController(0).WasButtonJustPressed(XboxButtonID::GAMEPAD_START)) {
+				if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
+					SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+					g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+
+					delete m_game;
+					m_game = new Game();
+					m_game->SetNextGameState(GAME_PLAYING_MODE);
+				}
+				else if (m_game->m_curMap->m_player->m_isDisable && (m_game->GetCurGameState() == GAME_GAMEOVER_MODE || m_game->GetCurGameState() == GAME_PLAYING_MODE)) {
+					SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+					g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+
+					m_game->SetNextGameState(GAME_PLAYING_MODE);
+					m_game->m_curMap->m_player->Respawn();
+				}
+				else if (m_game->GetCurGameState() == GAME_VICTORY_MODE) {
+					SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+					g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+
+					m_isPause = false;
+					m_game->SetNextGameState(GAME_ATTRACT_MODE);
+				}
+
+			}
+
+			if (g_engine->m_input->GetController(0).WasButtonJustPressed(XboxButtonID::GAMEPAD_BACK)) {
+				if (m_game->GetCurGameState() == GAME_ATTRACT_MODE) {
+					m_isQuitting = true;
+				}
+				else if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+
+					if (m_isPause) {
+						SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+						g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+
+						m_isPause = false;
+						m_game->SetNextGameState(GAME_ATTRACT_MODE);
+					}
+					else {
+						SoundID pauseAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Pause.mp3");
+						g_engine->m_audio->StartSound(pauseAudio, false, 1.0f, 0.0f, 1.0f);
+
+						m_isPause = true;
+					}
+				}
+				else if (m_game->GetCurGameState() == GAME_GAMEOVER_MODE) {
+
+					SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+					g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+
+					m_isPause = false;
+					m_game->SetNextGameState(GAME_ATTRACT_MODE);
+				}
+				else if (m_game->GetCurGameState() == GAME_VICTORY_MODE) {
+					SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+					g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+
+					m_isPause = false;
+					m_game->SetNextGameState(GAME_ATTRACT_MODE);
+				}
+			}
+
+			//-------------------------------------------------------------------------------------------
+			if (g_engine->m_input->GetController(0).GetLeftStick().GetMagnitude() > 0.f) {
+				m_game->m_curMap->m_player->m_curBodySpeed = g_engine->m_input->GetController(0).GetLeftStick().GetMagnitude() * g_gameConfigBlackboard.GetValue("playerMaxMoveSpeed", 0.f);
+				m_game->m_curMap->m_player->m_curBodyAngularSpeed = g_gameConfigBlackboard.GetValue("playerMaxTurnSpeed", 0.f);
+				m_game->m_curMap->m_player->m_bodyTargetAngle = g_engine->m_input->GetController(0).GetLeftStick().GetPosition().GetOrientationDegrees();
+			}
+			else if (!isKeyboardMove) {
+				m_game->m_curMap->m_player->m_curBodySpeed = 0;
+				m_game->m_curMap->m_player->m_curBodyAngularSpeed = 0;
+			}
+
+			//-------------------------------------------------------------------------------------------
+			if (g_engine->m_input->GetController(0).GetRightStick().GetMagnitude() > 0.f) {
+				m_game->m_curMap->m_player->m_curTurretAngularSpeed = g_gameConfigBlackboard.GetValue("playerTurrentMaxTurnSpeed", 0.f);
+				m_game->m_curMap->m_player->m_turretTargetAngle = g_engine->m_input->GetController(0).GetRightStick().GetPosition().GetOrientationDegrees();
+			}
+			else if (!isKeyboardAim) {
+				m_game->m_curMap->m_player->m_curTurretAngularSpeed = 0;
+			}
+
+			//-------------------------------------------------------------------------------------------
+			if (g_engine->m_input->GetController(0).GetRightTrigger() > 0.5f) {
+				if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+					if (!m_game->m_curMap->m_player->m_isShooting) {
+						m_game->m_curMap->m_player->m_shootTimer = g_gameConfigBlackboard.GetValue("playerShootInterval", 0.f);
+					}
+					m_game->m_curMap->m_player->m_isShooting = true;
+				}
+			}
+			else if (g_engine->m_input->GetController(0).GetRightTrigger() < 0.5f && !isKeyboardShoot) {
+				if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+					m_game->m_curMap->m_player->m_isShooting = false;
+				}
 			}
 		}
 	}
@@ -497,87 +543,4 @@ void App::LoadTextureResources() {
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/VictoryScreen.jpg");
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/YouDiedScreen.png");
-}
-
-//-----------------------------------------------------------------------------------------------
-void App::InitialTileResources() {
-	m_tileTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
-	m_tileSpriteSheet = new SpriteSheet(*m_tileTexture, IntVec2(8, 8));
-
-	TileDefinition::s_definitions[TILE_TYPE_GRASS_GROUND] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(0),
-			Rgba8(255, 255, 255, 255),
-			false
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_STONE_WALL] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(26),
-			Rgba8(255, 255, 255, 255),
-			true
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_DIRT_GROUND] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(21),
-			Rgba8(255, 255, 255, 255),
-			false
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_BRICK_WALL] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(34),
-			Rgba8(255, 255, 255, 255),
-			true
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_CERAMIC_GROUND] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(51),
-			Rgba8(255, 255, 255, 255),
-			false
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_METAL_WALL] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(53),
-			Rgba8(255, 255, 255, 255),
-			true
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_BIRTH_POINT] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(56),
-			Rgba8(255, 255, 255, 255),
-			false
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_END_POINT] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(57),
-			Rgba8(255, 255, 255, 255),
-			false
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_FORREST_BOUNDARY] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(6),
-			Rgba8(255, 255, 255, 255),
-			true
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_STONE_BOUNDARY] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(16),
-			Rgba8(255, 255, 255, 255),
-			true
-		);
-
-	TileDefinition::s_definitions[TILE_TYPE_BASE_BOUNDARY] =
-		TileDefinition(
-			m_tileSpriteSheet->GetSpriteUVs(55),
-			Rgba8(255, 255, 255, 255),
-			true
-		);
 }

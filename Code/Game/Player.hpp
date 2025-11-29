@@ -4,7 +4,7 @@
 //-----------------------------------------------------------------------------------------------
 class Player : public Entity {
 public:
-	Player(Vec2 startPos, float startOrientation);
+	Player(Vec2 startPos, float startOrientation, Map* map);
 	~Player() override = default;
 
 	void             Update(float deltaSeconds) override;
@@ -32,4 +32,7 @@ public:
 
 	bool             m_isNoClip            = false;
 	bool             m_isInvincible        = false;
+
+private:
+	float            m_shootInterval;
 };

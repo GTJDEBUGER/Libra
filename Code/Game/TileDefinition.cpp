@@ -1,11 +1,40 @@
-#include "TileDefinition.hpp"
+#include "Game/TileDefinition.hpp"
+#include "Engine/Core/Engine.hpp"
+#include "Engine/Renderer/Texture.hpp"
+#include "Engine/Renderer/Renderer.hpp"
+#include "Engine/Core/XmlUtils.hpp"
+#include "Engine/Core/NamedStrings.hpp"
 
 //-----------------------------------------------------------------------------------------------
-TileDefinition TileDefinition::s_definitions[TILE_TYPE_NUM];
+std::map<std::string, TileDefinition> TileDefinition::s_definitions;
 
 //-----------------------------------------------------------------------------------------------
-TileDefinition::TileDefinition(AABB2 spriteUV, Rgba8 tintColor, bool isSolid)
-	: m_spriteUV(spriteUV)
+TileDefinition::TileDefinition(std::string name, AABB2 spriteUV, Rgba8 tintColor, bool isSolid, bool isWater)
+	: m_name(name)
+	, m_spriteUV(spriteUV)
 	, m_tintColor(tintColor)
-	, m_isSolid(isSolid) {
+	, m_isSolid(isSolid) 
+	, m_isWater(isWater){
+}
+
+//-----------------------------------------------------------------------------------------------
+void TileDefinition::InitializeTileDefs() {
+	Texture* m_tileTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
+	SpriteSheet m_tileSpriteSheet(*m_tileTexture, IntVec2(8, 8));
+
+	XMLDocument doc;
+	doc.LoadFile("Data/Definitions/TileDefinitions.xml");
+	XMLElement* rootElement = doc.FirstChildElement();
+	for (XMLElement* i = rootElement->FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
+		IntVec2 tileSpriteCoords = ParseXmlAttribute(*i, "spriteCoords", IntVec2(0,0));
+		int tileSpriteIndex = tileSpriteCoords.x + tileSpriteCoords.y * 8;
+
+		s_definitions[ParseXmlAttribute(*i, "name", "undefineTile")] = TileDefinition(
+			ParseXmlAttribute(*i, "name", "undefineTile"),
+			m_tileSpriteSheet.GetSpriteUVs(tileSpriteIndex),
+			ParseXmlAttribute(*i, "tint", Rgba8(255, 0, 255)),
+			ParseXmlAttribute(*i, "isSolid", false),
+			ParseXmlAttribute(*i, "isWater", false)
+		);
+	}
 }

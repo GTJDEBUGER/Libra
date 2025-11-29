@@ -4,7 +4,7 @@
 //-----------------------------------------------------------------------------------------------
 class Bullet : public Entity{
 	public:
-	Bullet(Vec2 const& position, float orientation, EntityType bulletType);
+	Bullet(Vec2 const& position, float orientation, Map* map, EntityType bulletType);
 	~Bullet() override = default;
 
 	void Update(float deltaSeconds) override;
@@ -16,4 +16,5 @@ class Bullet : public Entity{
 
 public:
 	static const int m_vertexNum = 6;
+	float            m_bulletSpread;
 };

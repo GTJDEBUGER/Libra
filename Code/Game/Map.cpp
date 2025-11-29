@@ -18,40 +18,85 @@
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/MathUtils.hpp"
+#include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Renderer/BitmapFont.hpp"
 #include <vector>
 
 //-----------------------------------------------------------------------------------------------
 MapConfig::MapConfig(
-	bool     initialPlayer,
-	Vec2     birthPos,
-	Vec2     endPos,
-	IntVec2  dimentions,
-	TileType boundaryTile,
-	TileType groundTile,
-	TileType groundSecondTile,
-	float    groundSecondTileRate,
-	TileType wallTile,
-	float    wallRate,
-	int      ariesNum,
-	int      leoNum,
-	int      scorpioNum
-) :initialPlayer(initialPlayer), birthPos(birthPos), endPos(endPos), dimentions(dimentions), 
-boundaryTile(boundaryTile), groundTile(groundTile), groundSecondTile(groundSecondTile),
-groundSecondTileRate(groundSecondTileRate), wallTile(wallTile), wallRate(wallRate),
+	std::string name,
+	bool        initialPlayer,
+	Vec2        birthPos,
+	Vec2        endPos,
+	IntVec2     dimentions,
+	std::string boundaryTile,
+	std::string groundTile,
+	std::string groundSecondTile,
+	float       groundSecondTileRate,
+	std::string wormTile1,
+	int         wormTile1Num,
+	int         wormTile1Length,
+	std::string wormTile2,
+	int         wormTile2Num,
+	int         wormTile2Length,
+	int         ariesNum,
+	int         leoNum,
+	int         scorpioNum
+) :name(name), initialPlayer(initialPlayer), birthPos(birthPos), endPos(endPos), dimentions(dimentions), 
+boundaryTile(boundaryTile), groundTile(groundTile), groundSecondTile(groundSecondTile), groundSecondTileRate(groundSecondTileRate), 
+wormTile1(wormTile1), wormTile1Num(wormTile1Num), wormTile1Length(wormTile1Length),
+wormTile2(wormTile2), wormTile2Num(wormTile2Num), wormTile2Length(wormTile2Length),
 ariesNum(ariesNum), leoNum(leoNum), scorpioNum(scorpioNum)
 {
 }
 
 //-----------------------------------------------------------------------------------------------
-Map::Map(Game* game, MapConfig config) : m_game(game), m_config(config) {
-	m_randomNumberGenerator = new RandomNumberGenerator();
-	if (m_config.initialPlayer) {
-		m_player = dynamic_cast<Player*>(SpawnNewEntity(ENTITY_TYPE_GOOD_PLAYER, m_config.birthPos, 0.f));
+std::map<std::string, MapConfig> MapConfig::s_configs;
+
+//-----------------------------------------------------------------------------------------------
+void MapConfig::InitializeMapConfigs(){
+	XMLDocument doc;
+	doc.LoadFile("Data/Definitions/MapDefinitions.xml");
+	XMLElement* rootElement = doc.FirstChildElement();
+	for (XMLElement* i = rootElement->FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
+
+		s_configs[ParseXmlAttribute(*i, "name", "undefineMap")] = MapConfig(
+			ParseXmlAttribute(*i, "name", "undefineTile"),
+			ParseXmlAttribute(*i, "initialPlayer", false),
+			ParseXmlAttribute(*i, "birthPosition", Vec2(15.f, 15.f)),
+			ParseXmlAttribute(*i, "endPosition", Vec2(285.f, 285.f)),
+			ParseXmlAttribute(*i, "dimentions", IntVec2(30, 30)),
+			ParseXmlAttribute(*i, "boundaryTile", "forestWall"),
+			ParseXmlAttribute(*i, "groundTile", "grassGround"),
+			ParseXmlAttribute(*i, "groundSecondTile", "undefineTile"),
+			ParseXmlAttribute(*i, "secondTileRate", 0.f),
+			ParseXmlAttribute(*i, "worm1Tile", "stooneWall"),
+			ParseXmlAttribute(*i, "worm1Num", 30),
+			ParseXmlAttribute(*i, "worm1Length", 10),
+			ParseXmlAttribute(*i, "worm2Tile", "undefineTile"),
+			ParseXmlAttribute(*i, "worm2Num", 0),
+			ParseXmlAttribute(*i, "worm2Length", 0),
+			ParseXmlAttribute(*i, "ariesNum", 5),
+			ParseXmlAttribute(*i, "leoNum", 10),
+			ParseXmlAttribute(*i, "scorpioNum", 5)
+		);
 	}
+}
+
+//-----------------------------------------------------------------------------------------------
+Map::Map(Game* game, MapConfig* config) : m_game(game), m_config(config) {
+	m_randomNumberGenerator = new RandomNumberGenerator();
+	if (m_config->initialPlayer) {
+		m_player = dynamic_cast<Player*>(SpawnNewEntity(ENTITY_TYPE_GOOD_PLAYER, m_config->birthPos, 0.f));
+	}
+	m_toEndDistance = new TileHeatMap(m_config->dimentions);
+	
 	SetMap();
 }
 
 Map::~Map() {
+	delete m_toEndDistance;
+	m_toEndDistance = nullptr;
 
 	delete m_randomNumberGenerator;
 	m_randomNumberGenerator = nullptr;
@@ -59,15 +104,17 @@ Map::~Map() {
 
 //-----------------------------------------------------------------------------------------------
 void Map::Update(float deltaSeconds) {
-	g_app->m_game->m_worldCamera->SetOrthoView(
-		m_player->m_position - Vec2(m_game->m_numTilesInViewVertically * TILE_SIZE * 0.5f * VIEW_RATIO, m_game->m_numTilesInViewVertically * TILE_SIZE * 0.5f),
-		m_player->m_position + Vec2(m_game->m_numTilesInViewVertically * TILE_SIZE * 0.5f * VIEW_RATIO, m_game->m_numTilesInViewVertically * TILE_SIZE * 0.5f)
+	m_game->m_worldCamera->SetOrthoView(
+		m_player->m_position - Vec2(m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f * m_game->m_viewRatio,
+			m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f),
+		m_player->m_position + Vec2(m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f * m_game->m_viewRatio,
+			m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f)
 	);
 	for (int i = 0; i < m_allEntities.size(); i++) {
 		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
 			m_allEntities[i]->Update(deltaSeconds);
 	}
-	if ((m_player->m_position - m_config.endPos).GetLengthSquared() < 25.f) {
+	if ((m_player->m_position - m_config->endPos).GetLengthSquared() < 25.f) {
 		m_game->LoadNextMap();
 	}
 	CollideEntitiesVsEntities();
@@ -80,18 +127,23 @@ void Map::Update(float deltaSeconds) {
 //-----------------------------------------------------------------------------------------------
 void Map::Render() const {
 	//-------------------------------------------------------------------------------------------
-	std::vector<Vertex> vertsForRender;
-	for (int i = 0; i < m_tiles.size(); i++) {
-		AddVertexsForAABB2D(
-			vertsForRender, 
-			m_tiles[i].GetWorldMesh(), 
-			TileDefinition::s_definitions[m_tiles[i].m_type].m_tintColor, 
-			TileDefinition::s_definitions[m_tiles[i].m_type].m_spriteUV
-		);
+	if (g_app->m_heatMapDrawIndex > 0 && m_entityListsByFaction[ENTITY_FACTION_EVIL][g_app->m_heatMapDrawIndex - 1]!=nullptr) {
+		RenderHeatmap(m_entityListsByFaction[ENTITY_FACTION_EVIL][g_app->m_heatMapDrawIndex-1]->m_toTargetDistance);
 	}
-	g_engine->m_renderer->BindTexture(g_app->m_tileTexture);
-	g_engine->m_renderer->DrawVertexArray(static_cast<int>(vertsForRender.size()), vertsForRender.data());
-
+	else{
+		std::vector<Vertex> vertsForRender;
+		for (int i = 0; i < m_tiles.size(); i++) {
+			AddVertexsForAABB2D(
+				vertsForRender,
+				m_tiles[i].GetWorldMesh(),
+				m_tiles[i].m_definition->m_tintColor,
+				m_tiles[i].m_definition->m_spriteUV
+			);
+		}
+		g_engine->m_renderer->BindTexture(g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png"));
+		g_engine->m_renderer->DrawVertexArray(static_cast<int>(vertsForRender.size()), vertsForRender.data());
+	}
+	
 	//-------------------------------------------------------------------------------------------
 	for (int i = 0; i < m_allEntities.size(); i++) {
 		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
@@ -105,32 +157,50 @@ void Map::RenderDebugInfo() const {
 		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
 			m_allEntities[i]->RenderDebugInfo();
 	}
-	DrawCircle(m_config.endPos, 5.f, Rgba8(0, 0, 255, 255), 0.2f);
-	DrawLine(m_player->m_position, m_config.endPos, Rgba8(0, 0, 255, 255), 0.2f);
+	DrawCircle(m_config->endPos, 5.f, Rgba8(0, 0, 255, 255), 0.2f);
+	DrawLine(m_player->m_position, m_config->endPos, Rgba8(0, 0, 255, 255), 0.2f);
 }
 
 //-----------------------------------------------------------------------------------------------
-void Map::ResetTileAt(IntVec2 tileCoords, TileType newType) {
-	if ((tileCoords.x < 0 || tileCoords.x >= m_config.dimentions.x || tileCoords.y < 0 || tileCoords.y >= m_config.dimentions.y) ||
-		(tileCoords.y * m_config.dimentions.x + tileCoords.x + 1) > m_tiles.size())
+void Map::ResetTileAt(IntVec2 tileCoords, TileDefinition* newDef) {
+	if ((tileCoords.x < 0 || tileCoords.x >= m_config->dimentions.x || tileCoords.y < 0 || tileCoords.y >= m_config->dimentions.y) ||
+		(tileCoords.y * m_config->dimentions.x + tileCoords.x + 1) > m_tiles.size())
 		return;
 
-	m_tiles[tileCoords.y * m_config.dimentions.x + tileCoords.x].m_type = newType;
+	m_tiles[tileCoords.y * m_config->dimentions.x + tileCoords.x].m_definition = newDef;
 }
 
 //-----------------------------------------------------------------------------------------------
 Tile* Map::GetTileAt(IntVec2 tileCoords) {
-	if ((tileCoords.x < 0 || tileCoords.x >= m_config.dimentions.x || tileCoords.y < 0 || tileCoords.y >= m_config.dimentions.y) ||
-		(tileCoords.y * m_config.dimentions.x + tileCoords.x + 1) > m_tiles.size())
+	if ((tileCoords.x < 0 || tileCoords.x >= m_config->dimentions.x || tileCoords.y < 0 || tileCoords.y >= m_config->dimentions.y) ||
+		(tileCoords.y * m_config->dimentions.x + tileCoords.x + 1) > m_tiles.size())
 		return nullptr;
 
-	return &m_tiles[tileCoords.y * m_config.dimentions.x + tileCoords.x];
+	return &m_tiles[tileCoords.y * m_config->dimentions.x + tileCoords.x];
 }
 
 //-----------------------------------------------------------------------------------------------
 Tile* Map::GetTileAtWorldPos(Vec2 worldPos) {
-	IntVec2 tileCoords = IntVec2(static_cast<int>(worldPos.x / TILE_SIZE), static_cast<int>(worldPos.y / TILE_SIZE));
+	IntVec2 tileCoords = IntVec2(static_cast<int>(worldPos.x / m_game->m_tileSize), static_cast<int>(worldPos.y / m_game->m_tileSize));
 	return GetTileAt(tileCoords);
+}
+
+//-----------------------------------------------------------------------------------------------
+IntVec2 Map::GetRandomNoneSolidPos(bool treatWaterAsSolid) {
+	IntVec2 randomTileCoords;
+	while (true) {
+		randomTileCoords = IntVec2(
+			m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.x - 2),
+			m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.y - 2)
+		);
+		Tile* tile = GetTileAt(randomTileCoords);
+		if (tile != nullptr && 
+			!IsTileSolid(randomTileCoords, treatWaterAsSolid) && 
+			!IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition()) &&
+			!IsPointInScorpio(randomTileCoords.GetVec2())) {
+			return randomTileCoords;
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -139,28 +209,28 @@ Entity* Map::SpawnNewEntity(EntityType type, Vec2 const& position, float orienta
 	switch (type)
 	{
 	case ENTITY_TYPE_GOOD_PLAYER:
-		newEntity = new Player(position, orientation);
+		newEntity = new Player(position, orientation, this);
 		break;
 	case ENTITY_TYPE_EVIL_SCORPIO:
-		newEntity = new Scorpio(position, orientation);
+		newEntity = new Scorpio(position, orientation, this);
 		break;
 	case ENTITY_TYPE_EVIL_LEO:
-		newEntity = new Leo(position, orientation);
+		newEntity = new Leo(position, orientation, this);
 		break;
 	case ENTITY_TYPE_EVIL_ARIES:
-		newEntity = new Aries(position, orientation);
+		newEntity = new Aries(position, orientation, this);
 		break;
 	case ENTITY_TYPE_GOOD_BULLET:
-		newEntity = new Bullet(position, orientation, ENTITY_TYPE_GOOD_BULLET);
+		newEntity = new Bullet(position, orientation, this, ENTITY_TYPE_GOOD_BULLET);
 		break;
 	case ENTITY_TYPE_EVIL_BULLET:
-		newEntity = new Bullet(position, orientation, ENTITY_TYPE_EVIL_BULLET);
+		newEntity = new Bullet(position, orientation, this, ENTITY_TYPE_EVIL_BULLET);
 		break;
 	case ENTITY_TYPE_GOOD_BOLT:
-		newEntity = new Bullet(position, orientation, ENTITY_TYPE_GOOD_BOLT);
+		newEntity = new Bullet(position, orientation, this, ENTITY_TYPE_GOOD_BOLT);
 		break;
 	case ENTITY_TYPE_EVIL_BOLT:
-		newEntity = new Bullet(position, orientation, ENTITY_TYPE_EVIL_BOLT);
+		newEntity = new Bullet(position, orientation, this, ENTITY_TYPE_EVIL_BOLT);
 		break;
 	default:
 		break;
@@ -173,6 +243,7 @@ Entity* Map::SpawnNewEntity(EntityType type, Vec2 const& position, float orienta
 
 //-----------------------------------------------------------------------------------------------
 void Map::AddEntityToMap(Entity& entity) {
+	entity.m_map = this;
 	bool isEmptySlotFound = false;
 	for (int i = 0; i < m_allEntities.size(); i++) {
 		if (m_allEntities[i] == nullptr) {
@@ -194,10 +265,22 @@ void Map::AddEntityToMap(Entity& entity) {
 	}
 	if(!isEmptySlotFound)
 		m_entityListsByType[entity.m_type].push_back(&entity);
+
+	isEmptySlotFound = false;
+	for (int i = 0; i < m_entityListsByFaction[entity.m_faction].size(); i++) {
+		if (m_entityListsByFaction[entity.m_faction][i] == nullptr) {
+			isEmptySlotFound = true;
+			m_entityListsByFaction[entity.m_faction][i] = &entity;
+			break;
+		}
+	}
+	if (!isEmptySlotFound)
+		m_entityListsByFaction[entity.m_faction].push_back(&entity);
 }
 
 //-----------------------------------------------------------------------------------------------
 void Map::RemoveEntityFromMap(Entity& entity) {
+	entity.m_map = nullptr;
 	for (int i = 0; i < m_allEntities.size(); i++) {
 		if (m_allEntities[i] == &entity) {
 			m_allEntities[i] = nullptr;
@@ -210,152 +293,10 @@ void Map::RemoveEntityFromMap(Entity& entity) {
 			break;
 		}
 	}
-}
-
-//-----------------------------------------------------------------------------------------------
-void Map::SetMap() {
-	for (int column = 0; column < m_config.dimentions.y; column++) {
-		for (int row = 0; row < m_config.dimentions.x; row++) {
-			if (column == 0 || row == 0 || column == m_config.dimentions.y - 1 || row == m_config.dimentions.x - 1) {
-				m_tiles.push_back(
-					Tile(
-						IntVec2(static_cast<int>(row * TILE_SIZE), static_cast<int>(column * TILE_SIZE)),
-						m_config.boundaryTile
-					)
-				);
-			}
-			else {
-				if (m_randomNumberGenerator->RollRandomFloatZeroToOne() < m_config.wallRate) {
-					m_tiles.push_back(
-						Tile(
-							IntVec2(static_cast<int>(row * TILE_SIZE), static_cast<int>(column * TILE_SIZE)),
-							m_config.wallTile
-						)
-					);
-				}
-				else {
-					if (m_config.groundSecondTile != TILE_TYPE_UNDEFINED && m_randomNumberGenerator->RollRandomFloatZeroToOne() < m_config.groundSecondTileRate) {
-						m_tiles.push_back(
-							Tile(
-								IntVec2(static_cast<int>(row * TILE_SIZE), static_cast<int>(column * TILE_SIZE)),
-								m_config.groundSecondTile
-							)
-						);
-					}
-					else {
-						m_tiles.push_back(
-							Tile(
-								IntVec2(static_cast<int>(row * TILE_SIZE), static_cast<int>(column * TILE_SIZE)),
-								m_config.groundTile
-							)
-						);
-					}
-				}
-			}
-		}
-	}
-
-	//Safe birth region
-	ResetTileAt(IntVec2(1, 1), TileType::TILE_TYPE_BIRTH_POINT);
-	ResetTileAt(IntVec2(2, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(3, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(4, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(5, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(IntVec2(1, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(2, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(3, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(4, 2), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(IntVec2(5, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(IntVec2(1, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(2, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(3, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(4, 3), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(IntVec2(5, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(IntVec2(1, 4), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(2, 4), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(IntVec2(3, 4), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(IntVec2(4, 4), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(IntVec2(5, 4), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(IntVec2(1, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(2, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(3, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(4, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(IntVec2(5, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	//Safe end region
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(1, 1), TileType::TILE_TYPE_END_POINT);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(2, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(3, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(4, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(5, 1), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(1, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(2, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(3, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(4, 2), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(5, 2), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(1, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(2, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(3, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(4, 3), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(5, 3), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(1, 4), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(2, 4), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(3, 4), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(4, 4), TileType::TILE_TYPE_METAL_WALL);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(5, 4), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(1, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(2, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(3, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(4, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-	ResetTileAt(m_config.dimentions - IntVec2(1, 1) - IntVec2(5, 5), TileType::TILE_TYPE_CERAMIC_GROUND);
-
-	for(int i = 0; i < m_config.ariesNum; i++) {
-		while(true) {
-			IntVec2 randomTileCoords = IntVec2(
-				m_randomNumberGenerator->RollRandomIntInRange(1, m_config.dimentions.x - 1),
-				m_randomNumberGenerator->RollRandomIntInRange(1, m_config.dimentions.y - 1)
-			);
-			Tile* tile = GetTileAt(randomTileCoords);
-			if (tile != nullptr && !IsTileSolid(randomTileCoords) && !IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition())) {
-				SpawnNewEntity(ENTITY_TYPE_EVIL_ARIES, tile->GetCenterWorldPosition(), m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f));
-				break;
-			}
-		}
-	}
-
-	for (int i = 0; i < m_config.leoNum; i++) {
-		while (true) {
-			IntVec2 randomTileCoords = IntVec2(
-				m_randomNumberGenerator->RollRandomIntInRange(1, m_config.dimentions.x - 1),
-				m_randomNumberGenerator->RollRandomIntInRange(1, m_config.dimentions.y - 1)
-			);
-			Tile* tile = GetTileAt(randomTileCoords);
-			if (tile != nullptr && !IsTileSolid(randomTileCoords) && !IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition())) {
-				SpawnNewEntity(ENTITY_TYPE_EVIL_LEO, tile->GetCenterWorldPosition(), m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f));
-				break;
-			}
-		}
-	}
-
-	for (int i = 0; i < m_config.scorpioNum; i++) {
-		while (true) {
-			IntVec2 randomTileCoords = IntVec2(
-				m_randomNumberGenerator->RollRandomIntInRange(1, m_config.dimentions.x - 1),
-				m_randomNumberGenerator->RollRandomIntInRange(1, m_config.dimentions.y - 1)
-			);
-			Tile* tile = GetTileAt(randomTileCoords);
-			if (tile != nullptr && !IsTileSolid(randomTileCoords) && !IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition())) {
-				SpawnNewEntity(ENTITY_TYPE_EVIL_SCORPIO, tile->GetCenterWorldPosition(), m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f));
-				break;
-			}
+	for (int i = 0; i < m_entityListsByFaction[entity.m_faction].size(); i++) {
+		if (m_entityListsByFaction[entity.m_faction][i] == &entity) {
+			m_entityListsByFaction[entity.m_faction][i] = nullptr;
+			break;
 		}
 	}
 }
@@ -432,53 +373,62 @@ void Map::CollideEntitiesVsWalls() {
 		if(m_allEntities[i]==m_player && m_player->m_isNoClip) continue;
 
 		if (m_allEntities[i]->m_isPushedByWalls) {
-			IntVec2 entityTileCoords = IntVec2(RoundDownToInt(m_allEntities[i]->m_position.x / TILE_SIZE), RoundDownToInt(m_allEntities[i]->m_position.y / TILE_SIZE));
+			IntVec2 entityTileCoords = IntVec2(RoundDownToInt(m_allEntities[i]->m_position.x / m_game->m_tileSize), 
+												RoundDownToInt(m_allEntities[i]->m_position.y / m_game->m_tileSize));
 			Tile* nearbyTile = GetTileAt(entityTileCoords + IntVec2(1, 0));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid 
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(0, -1));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(-1, 0));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(0, 1));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(1, -1));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(-1, -1));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(-1, 1));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
 			nearbyTile = GetTileAt(entityTileCoords + IntVec2(1, 1));
 			if (nearbyTile != nullptr) {
-				if (TileDefinition::s_definitions[nearbyTile->m_type].m_isSolid) {
+				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid
+					|| (m_allEntities[i]->m_canSwim ? false : TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isWater)) {
 					PushDiscOutOfFixedAABB2D(m_allEntities[i]->m_position, m_allEntities[i]->m_physicsRadius, nearbyTile->GetWorldMesh());
 				}
 			}
@@ -655,25 +605,26 @@ void Map::CollectDeadEntities() {
 
 //-----------------------------------------------------------------------------------------------
 bool Map::IsPointInSolidTile(Vec2 point) {
-	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / TILE_SIZE), RoundDownToInt(point.y / TILE_SIZE));
+	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / m_game->m_tileSize), RoundDownToInt(point.y / m_game->m_tileSize));
 	Tile* tile = GetTileAt(tileCoords);
 	if (tile == nullptr)
 		return false;
-	return TileDefinition::s_definitions[tile->m_type].m_isSolid;
+	return TileDefinition::s_definitions[tile->m_definition->m_name].m_isSolid;
 }
 
 //-----------------------------------------------------------------------------------------------
 bool Map::IsPointInReflectShield(Vec2 point, Vec2& out_hitNoraml) {
 	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_EVIL_ARIES].size(); i++) {
-		if(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]==nullptr)	continue;
+		if (m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i] == nullptr)	continue;
 
 		if (IsPointInsideOrientedSector2D(
 			point,
 			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position,
 			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_orientationDegrees,
-			ARIES_SHIELD_RANGE,
-			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius + ARIES_SHIELD_OFFSET
-			)){
+			dynamic_cast<Aries*>(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i])->m_shieldRange,
+			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius + 
+			dynamic_cast<Aries*>(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i])->m_shieldOffset
+		)) {
 			out_hitNoraml = (point - m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position).GetNormalized();
 			return true;
 		}
@@ -690,9 +641,26 @@ bool Map::IsPointInReflectShield(Vec2 point) {
 			point,
 			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position,
 			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_orientationDegrees,
-			ARIES_SHIELD_RANGE,
-			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius + ARIES_SHIELD_OFFSET
+			dynamic_cast<Aries*>(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i])->m_shieldRange,
+			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius +
+			dynamic_cast<Aries*>(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i])->m_shieldOffset
 		)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+//-----------------------------------------------------------------------------------------------
+bool Map::IsPointInScorpio(Vec2 point) {
+	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO].size(); i++) {
+		if (m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][i] == nullptr)	continue;
+
+		if (IsPointInsideDisc2D(
+			point,
+			m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][i]->m_position,
+			m_entityListsByType[ENTITY_TYPE_EVIL_SCORPIO][i]->m_physicsRadius)
+			) {
 			return true;
 		}
 	}
@@ -707,12 +675,14 @@ bool Map::PushPointOutOfReflectShield(Vec2& point) {
 			point,
 			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position,
 			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_orientationDegrees,
-			ARIES_SHIELD_RANGE,
-			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius + ARIES_SHIELD_OFFSET
+			dynamic_cast<Aries*>(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i])->m_shieldRange,
+			m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius +
+			dynamic_cast<Aries*>(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i])->m_shieldOffset
 		)) {
 			Vec2 pushDirection = (point - m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position).GetNormalized();
 			point = m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_position +
-				pushDirection * (m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius + ARIES_SHIELD_OFFSET);
+				pushDirection * (m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i]->m_physicsRadius + 
+				dynamic_cast<Aries*>(m_entityListsByType[ENTITY_TYPE_EVIL_ARIES][i])->m_shieldOffset);
 			return true;
 		}
 	}
@@ -721,21 +691,23 @@ bool Map::PushPointOutOfReflectShield(Vec2& point) {
 
 //-----------------------------------------------------------------------------------------------
 bool Map::IsPointInBirthOrEndRegion(Vec2 point) {
-	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / TILE_SIZE), RoundDownToInt(point.y / TILE_SIZE));
+	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / m_game->m_tileSize), RoundDownToInt(point.y / m_game->m_tileSize));
 	if ((tileCoords.x >= 1 && tileCoords.x <= 5 && tileCoords.y >= 1 && tileCoords.y <= 5) ||
-		(tileCoords.x >= m_config.dimentions.x - 6 && tileCoords.x <= m_config.dimentions.x - 2 &&
-			tileCoords.y >= m_config.dimentions.y - 6 && tileCoords.y <= m_config.dimentions.y - 2)) {
+		(tileCoords.x >= m_config->dimentions.x - 7 && tileCoords.x <= m_config->dimentions.x - 2 &&
+			tileCoords.y >= m_config->dimentions.y - 7 && tileCoords.y <= m_config->dimentions.y - 2)) {
 		return true;
 	}
 	return false;
 }
 
 //-----------------------------------------------------------------------------------------------
-bool Map::IsTileSolid(IntVec2 tileCoords) {
+bool Map::IsTileSolid(IntVec2 tileCoords, bool isWaterSolid) {
 	Tile* tile = GetTileAt(tileCoords);
 	if (tile == nullptr)
-		return false;
-	return TileDefinition::s_definitions[tile->m_type].m_isSolid;
+		return true;
+
+	return isWaterSolid ? TileDefinition::s_definitions[tile->m_definition->m_name].m_isSolid || TileDefinition::s_definitions[tile->m_definition->m_name].m_isWater :
+							TileDefinition::s_definitions[tile->m_definition->m_name].m_isSolid;
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -746,23 +718,361 @@ RaycastResult2D Map::RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float max
 	result.m_rayMaxLength = maxDist;
 
 	Vec2 currentPos = startPos;
-	IntVec2 lastIntPos = IntVec2(RoundDownToInt(currentPos.x / TILE_SIZE), RoundDownToInt(currentPos.y / TILE_SIZE));
+	IntVec2 lastIntPos = IntVec2(RoundDownToInt(currentPos.x / m_game->m_tileSize), RoundDownToInt(currentPos.y / m_game->m_tileSize));
 	float travelDist = 0.f;
 	while (travelDist < maxDist) {
 		if (IsPointInSolidTile(currentPos)) {
 			result.m_didImpact = true;
 			result.m_impactPos = currentPos;
-			result.m_impactIntPos = IntVec2(RoundDownToInt(currentPos.x / TILE_SIZE), RoundDownToInt(currentPos.y / TILE_SIZE));
+			result.m_impactIntPos = IntVec2(RoundDownToInt(currentPos.x / m_game->m_tileSize), RoundDownToInt(currentPos.y / m_game->m_tileSize));
 			result.m_impactDist = travelDist;
 			result.m_impactNormal = (lastIntPos - result.m_impactIntPos).GetVec2().GetNormalized();
 			return result;
 		}
-		lastIntPos = IntVec2(RoundDownToInt(currentPos.x / TILE_SIZE), RoundDownToInt(currentPos.y / TILE_SIZE));
-		currentPos += forwardNormal * TILE_RAYCAST_STEP;
-		travelDist += TILE_RAYCAST_STEP;
+		lastIntPos = IntVec2(RoundDownToInt(currentPos.x / m_game->m_tileSize), RoundDownToInt(currentPos.y / m_game->m_tileSize));
+		currentPos += forwardNormal * m_game->m_tileRayCastStep;
+		travelDist += m_game->m_tileRayCastStep;
 	}
 
 	result.m_impactPos = startPos + forwardNormal*maxDist;
 	result.m_didImpact = false;
 	return result;
+}
+
+//-----------------------------------------------------------------------------------------------
+void Map::PopulateDijkstraMap(TileHeatMap& out_dijkstraMap, IntVec2 startCoords, float maxCost, bool treatWaterAsSolid, bool treatScorpioAsSolid) {
+	out_dijkstraMap.SetAllValues(maxCost);
+	out_dijkstraMap.SetValueAt(startCoords, 0.f);
+	std::vector<IntVec2> searchStack;
+	searchStack.push_back(startCoords);
+	int stackTopIndex = 1;
+	
+	while (stackTopIndex != 0) {
+		stackTopIndex--;
+		IntVec2 curCheckCoords = searchStack[stackTopIndex];
+		float curDepth = out_dijkstraMap.GetValueAt(curCheckCoords);
+
+		if (!IsTileSolid(curCheckCoords + IntVec2(0, 1), treatWaterAsSolid) && 
+			(treatScorpioAsSolid ? !IsPointInScorpio(((curCheckCoords + IntVec2(0, 1)).GetVec2() + Vec2(0.5f,0.5f)) * m_game->m_tileSize) : true) &&
+			out_dijkstraMap.GetValueAt(curCheckCoords + IntVec2(0, 1)) > curDepth+1) {
+			if (stackTopIndex == searchStack.size()) {
+				searchStack.push_back(curCheckCoords + IntVec2(0, 1));
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(0, 1), curDepth + 1);
+			}
+			else {
+				searchStack[stackTopIndex] = curCheckCoords + IntVec2(0, 1);
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(0, 1), curDepth + 1);
+			}
+			stackTopIndex++;
+		}
+
+		if (!IsTileSolid(curCheckCoords + IntVec2(0, -1), treatWaterAsSolid) &&
+			(treatScorpioAsSolid ? !IsPointInScorpio(((curCheckCoords + IntVec2(0, -1)).GetVec2() + Vec2(0.5f, 0.5f)) * m_game->m_tileSize) : true) &&
+			out_dijkstraMap.GetValueAt(curCheckCoords + IntVec2(0, -1)) > curDepth + 1) {
+			if (stackTopIndex == searchStack.size()) {
+				searchStack.push_back(curCheckCoords + IntVec2(0, -1));
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(0, -1), curDepth + 1);
+			}
+			else {
+				searchStack[stackTopIndex] = curCheckCoords + IntVec2(0, -1);
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(0, -1), curDepth + 1);
+			}
+			stackTopIndex++;
+		}
+
+		if (!IsTileSolid(curCheckCoords + IntVec2(1, 0), treatWaterAsSolid) &&
+			(treatScorpioAsSolid ? !IsPointInScorpio(((curCheckCoords + IntVec2(1, 0)).GetVec2() + Vec2(0.5f, 0.5f)) * m_game->m_tileSize) : true) &&
+			out_dijkstraMap.GetValueAt(curCheckCoords + IntVec2(1, 0)) > curDepth + 1) {
+			if (stackTopIndex == searchStack.size()) {
+				searchStack.push_back(curCheckCoords + IntVec2(1, 0));
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(1, 0), curDepth + 1);
+			}
+			else {
+				searchStack[stackTopIndex] = curCheckCoords + IntVec2(1, 0);
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(1, 0), curDepth + 1);
+			}
+			stackTopIndex++;
+		}
+
+		if (!IsTileSolid(curCheckCoords + IntVec2(-1, 0), treatWaterAsSolid) &&
+			(treatScorpioAsSolid ? !IsPointInScorpio(((curCheckCoords + IntVec2(-1, 0)).GetVec2() + Vec2(0.5f, 0.5f)) *m_game->m_tileSize) : true) &&
+			out_dijkstraMap.GetValueAt(curCheckCoords + IntVec2(-1, 0)) > curDepth + 1) {
+			if (stackTopIndex == searchStack.size()) {
+				searchStack.push_back(curCheckCoords + IntVec2(-1, 0));
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(-1, 0), curDepth + 1);
+			}
+			else {
+				searchStack[stackTopIndex] = curCheckCoords + IntVec2(-1, 0);
+				out_dijkstraMap.SetValueAt(curCheckCoords + IntVec2(-1, 0), curDepth + 1);
+			}
+			stackTopIndex++;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void Map::RenderHeatmap(TileHeatMap* heatMap) const {
+	std::vector<Vertex> vertsForHeatMapTile;
+	heatMap->AddVertsForDebugDraw(
+		vertsForHeatMapTile,
+		AABB2(
+			Vec2(0.f, 0.f),
+			Vec2(heatMap->m_dimentions.x * m_game->m_tileSize, heatMap->m_dimentions.y * m_game->m_tileSize)
+		),
+		FloatRange(0, static_cast<float>(sqrt(heatMap->m_dimentions.x * heatMap->m_dimentions.x +
+			heatMap->m_dimentions.y * heatMap->m_dimentions.y))),
+		Rgba8(255, 0, 0, 255),
+		Rgba8(0, 255, 0, 255),
+		999.f,
+		Rgba8(0, 0, 255, 255)
+	);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray(static_cast<int>(vertsForHeatMapTile.size()), vertsForHeatMapTile.data());
+
+	std::vector<Vertex> heatMapValue;
+	for (int i = 0; i < heatMap->m_dimentions.x; i++) {
+		for (int j = 0; j < heatMap->m_dimentions.y; j++) {
+			g_defaultFont->AddVertsForText2D(
+				heatMapValue,
+				Vec2(i * m_game->m_tileSize, (j + 0.5f) * m_game->m_tileSize),
+				0.75f,
+				Stringf("%f", heatMap->GetValueAt(IntVec2(i, j)))
+			);
+		}
+	}
+	g_engine->m_renderer->BindTexture(&g_defaultFont->GetTexture());
+	g_engine->m_renderer->DrawVertexArray(static_cast<int>(heatMapValue.size()), heatMapValue.data());
+}
+
+void Map::SetMap() {
+	do
+	{
+		m_tiles.clear();
+		for (int column = 0; column < m_config->dimentions.y; column++) {
+			for (int row = 0; row < m_config->dimentions.x; row++) {
+				if (column == 0 || row == 0 || column == m_config->dimentions.y - 1 || row == m_config->dimentions.x - 1) {
+					m_tiles.push_back(
+						Tile(
+							IntVec2(static_cast<int>(row * m_game->m_tileSize), static_cast<int>(column * m_game->m_tileSize)),
+							&TileDefinition::s_definitions[m_config->boundaryTile]
+						)
+					);
+				}
+				else {
+					if (m_config->groundSecondTile != "undefineTile" && m_randomNumberGenerator->RollRandomFloatZeroToOne() < m_config->groundSecondTileRate) {
+						m_tiles.push_back(
+							Tile(
+								IntVec2(static_cast<int>(row * m_game->m_tileSize), static_cast<int>(column * m_game->m_tileSize)),
+								&TileDefinition::s_definitions[m_config->groundSecondTile]
+							)
+						);
+					}
+					else{
+						m_tiles.push_back(
+							Tile(
+								IntVec2(static_cast<int>(row * m_game->m_tileSize), static_cast<int>(column * m_game->m_tileSize)),
+								&TileDefinition::s_definitions[m_config->groundTile]
+							)
+						);
+					}
+				}
+			}
+		}
+
+		for (int i = 0; i < m_config->wormTile1Num; i++) {
+			IntVec2 curWormPos = IntVec2(
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.x - 2),
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.y - 2)
+			);
+			for (int j = 0; j < m_config->wormTile1Length; j++) {
+				ResetTileAt(curWormPos, &TileDefinition::s_definitions[m_config->wormTile1]);
+				float moveProbability = m_randomNumberGenerator->RollRandomFloatZeroToOne();
+				if (moveProbability < 0.25f && GetTileAt(curWormPos + IntVec2(0, 1)) != nullptr && GetTileAt(curWormPos + IntVec2(0, 1))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(0, 1);
+				}
+				else if (moveProbability >= 0.25f && moveProbability < 0.5f && GetTileAt(curWormPos + IntVec2(0, -1)) != nullptr && GetTileAt(curWormPos + IntVec2(0, -1))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(0, -1);
+				}
+				else if (moveProbability >= 0.5f && moveProbability < 0.75f && GetTileAt(curWormPos + IntVec2(1, 0)) != nullptr && GetTileAt(curWormPos + IntVec2(1, 0))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(1, 0);
+				}
+				else if (moveProbability >= 0.75f && GetTileAt(curWormPos + IntVec2(-1, 0)) != nullptr && GetTileAt(curWormPos + IntVec2(-1, 0))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(-1, 0);
+				}
+			}
+		}
+
+		for (int i = 0; i < m_config->wormTile2Num; i++) {
+			IntVec2 curWormPos = IntVec2(
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.x - 2),
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.y - 2)
+			);
+			for (int j = 0; j < m_config->wormTile2Length; j++) {
+				ResetTileAt(curWormPos, &TileDefinition::s_definitions[m_config->wormTile2]);
+				float moveProbability = m_randomNumberGenerator->RollRandomFloatZeroToOne();
+				if (moveProbability < 0.25f && GetTileAt(curWormPos + IntVec2(0, 1))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(0, 1);
+				}
+				else if (moveProbability >= 0.25f && moveProbability < 0.5f && GetTileAt(curWormPos + IntVec2(0, -1))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(0, -1);
+				}
+				else if (moveProbability >= 0.5f && moveProbability < 0.75f && GetTileAt(curWormPos + IntVec2(1, 0))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(1, 0);
+				}
+				else if (moveProbability >= 0.75f && GetTileAt(curWormPos + IntVec2(-1, 0))->m_definition->m_name != m_config->boundaryTile) {
+					curWormPos += IntVec2(-1, 0);
+				}
+			}
+		}
+
+		//Safe birth region
+		ResetTileAt(IntVec2(1, 1), &TileDefinition::s_definitions["birthPoint"]);
+		ResetTileAt(IntVec2(2, 1), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(3, 1), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(4, 1), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(5, 1), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(IntVec2(1, 2), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(2, 2), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(3, 2), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(4, 2), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(IntVec2(5, 2), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(IntVec2(1, 3), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(2, 3), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(3, 3), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(4, 3), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(IntVec2(5, 3), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(IntVec2(1, 4), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(2, 4), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(IntVec2(3, 4), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(IntVec2(4, 4), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(IntVec2(5, 4), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(IntVec2(1, 5), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(2, 5), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(3, 5), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(4, 5), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(IntVec2(5, 5), &TileDefinition::s_definitions["ceramicGround"]);
+
+		//Safe end region
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(1, 1), &TileDefinition::s_definitions["endPoint"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(2, 1), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(3, 1), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(4, 1), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(5, 1), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(6, 1), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(1, 2), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(2, 2), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(3, 2), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(4, 2), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(5, 2), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(6, 2), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(1, 3), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(2, 3), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(3, 3), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(4, 3), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(5, 3), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(6, 3), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(1, 4), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(2, 4), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(3, 4), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(4, 4), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(5, 4), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(6, 4), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(1, 5), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(2, 5), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(3, 5), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(4, 5), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(5, 5), &TileDefinition::s_definitions[m_config->wormTile1]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(6, 5), &TileDefinition::s_definitions["ceramicGround"]);
+
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(1, 6), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(2, 6), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(3, 6), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(4, 6), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(5, 6), &TileDefinition::s_definitions["ceramicGround"]);
+		ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(6, 6), &TileDefinition::s_definitions["ceramicGround"]);
+
+		PopulateDijkstraMap(*m_toEndDistance, (m_config->birthPos / m_game->m_tileSize).GetIntVec2(), 999.f);
+	} while (m_toEndDistance->GetValueAt((m_config->endPos / m_game->m_tileSize).GetIntVec2()) == 999.f);
+
+	for (int colume = 1; colume < m_toEndDistance->m_dimentions.y - 1; colume++) {
+		for (int row = 1; row < m_toEndDistance->m_dimentions.x - 1; row++) {
+			if (m_toEndDistance->GetValueAt(IntVec2(row, colume)) == 999.f) {
+				int arroundWorm1Num = 0;
+				int arroundWorm2Num = 0;
+				if (GetTileAt(IntVec2(row, colume + 1))->m_definition->m_name == m_config->wormTile1)
+					arroundWorm1Num++;
+				else if (GetTileAt(IntVec2(row, colume + 1))->m_definition->m_name == m_config->wormTile2)
+					arroundWorm2Num++;
+
+				if (GetTileAt(IntVec2(row, colume - 1))->m_definition->m_name == m_config->wormTile1)
+					arroundWorm1Num++;
+				else if (GetTileAt(IntVec2(row, colume - 1))->m_definition->m_name == m_config->wormTile2)
+					arroundWorm2Num++;
+
+				if (GetTileAt(IntVec2(row + 1, colume))->m_definition->m_name == m_config->wormTile1)
+					arroundWorm1Num++;
+				else if (GetTileAt(IntVec2(row + 1, colume))->m_definition->m_name == m_config->wormTile2)
+					arroundWorm2Num++;
+
+				if (GetTileAt(IntVec2(row - 1, colume))->m_definition->m_name == m_config->wormTile1)
+					arroundWorm1Num++;
+				else if (GetTileAt(IntVec2(row - 1, colume))->m_definition->m_name == m_config->wormTile2)
+					arroundWorm2Num++;
+
+				ResetTileAt(IntVec2(row, colume),
+					&TileDefinition::s_definitions[arroundWorm1Num > arroundWorm2Num ? m_config->wormTile1 : m_config->wormTile2]);
+			}
+		}
+	}
+
+	//Set enemies
+	for (int i = 0; i < m_config->ariesNum; i++) {
+		while (true) {
+			IntVec2 randomTileCoords = IntVec2(
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.x - 2),
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.y - 2)
+			);
+			Tile* tile = GetTileAt(randomTileCoords);
+			if (tile != nullptr && !IsTileSolid(randomTileCoords) && !IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition())) {
+				SpawnNewEntity(ENTITY_TYPE_EVIL_ARIES, tile->GetCenterWorldPosition(), m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f));
+				break;
+			}
+		}
+	}
+
+	for (int i = 0; i < m_config->leoNum; i++) {
+		while (true) {
+			IntVec2 randomTileCoords = IntVec2(
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.x - 2),
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.y - 2)
+			);
+			Tile* tile = GetTileAt(randomTileCoords);
+			if (tile != nullptr && !IsTileSolid(randomTileCoords) && !IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition())) {
+				SpawnNewEntity(ENTITY_TYPE_EVIL_LEO, tile->GetCenterWorldPosition(), m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f));
+				break;
+			}
+		}
+	}
+
+	for (int i = 0; i < m_config->scorpioNum; i++) {
+		while (true) {
+			IntVec2 randomTileCoords = IntVec2(
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.x - 2),
+				m_randomNumberGenerator->RollRandomIntInRange(1, m_config->dimentions.y - 2)
+			);
+			Tile* tile = GetTileAt(randomTileCoords);
+			if (tile != nullptr && !IsTileSolid(randomTileCoords) && !IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition())) {
+				SpawnNewEntity(ENTITY_TYPE_EVIL_SCORPIO, tile->GetCenterWorldPosition(), m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f));
+				break;
+			}
+		}
+	}
 }

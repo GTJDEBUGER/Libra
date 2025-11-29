@@ -6,7 +6,7 @@
 //-----------------------------------------------------------------------------------------------
 class Scorpio : public Entity {
 public:
-	Scorpio(Vec2 startPos, float startOrientation);
+	Scorpio(Vec2 startPos, float startOrientation, Map* map);
 	~Scorpio() override = default;
 
 	void             Update(float deltaSeconds) override;
@@ -30,4 +30,9 @@ public:
 private:
 	Vec2             m_toPlayer;
 	float            m_distanceToPlayer = 0.f;
+	float            m_maxTurnSpeed;
+	float            m_shootViewRange;
+	float            m_shootInterval;
+	float            m_indicateMaxDistance;
+	float            m_indicateThickness;
 };

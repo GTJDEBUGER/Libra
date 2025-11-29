@@ -9,18 +9,24 @@
 #include "Engine/Math/MathUtils.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Scorpio::Scorpio(Vec2 startPos, float startOrientation) : Entity(startPos, startOrientation) {
+Scorpio::Scorpio(Vec2 startPos, float startOrientation, Map* map) : Entity(startPos, startOrientation, map) {
 	m_type = ENTITY_TYPE_EVIL_SCORPIO;
 	m_faction = ENTITY_FACTION_EVIL;
-	m_physicsRadius = SCORPIO_PHYSICS_RADIUS;
-	m_cosmeticRadius = SCORPIO_COSMETIC_RADIUS;
+	m_physicsRadius = g_gameConfigBlackboard.GetValue("scorpioPhysicsRadius", 0.f);
+	m_cosmeticRadius = g_gameConfigBlackboard.GetValue("scorpioCosmeticRadius", 0.f);
 	m_doesPushEntities = true;
 	m_isPushedByEntities = false;
 	m_isPushedByWalls = true;
 	m_isHitByBullets = true;
 	m_health = 10;
+	m_maxTurnSpeed = g_gameConfigBlackboard.GetValue("scorpioMaxTurnSpeed", 0.f);
+	m_shootViewRange = g_gameConfigBlackboard.GetValue("scorpioShootViewRange", 0.f);
+	m_shootInterval = g_gameConfigBlackboard.GetValue("scorpioShootInterval", 0.f);
+	m_indicateMaxDistance = g_gameConfigBlackboard.GetValue("scorpioMaxIndicateDistance", 0.f);
+	m_indicateThickness = g_gameConfigBlackboard.GetValue("scorpioIndicateThickness", 0.f);
 
 	//-------------------------------------------------------------------------------------------
 	m_localMesh = new Vertex[m_vertexNum];
@@ -69,8 +75,8 @@ void Scorpio::Update(float deltaSeconds) {
 
 	//-------------------------------------------------------------------------------------------
 	if (m_canSeePlayer) {
-		m_orientationDegrees = GetTurnedTowardDegrees(m_orientationDegrees, m_turretTargetAngle, SCORPIO_MAX_TURN_SPEED * deltaSeconds);
-		if (abs(m_orientationDegrees - m_toPlayer.GetOrientationDegrees())<SCORPIO_SHOOT_VIEW_RANGE) {
+		m_orientationDegrees = GetTurnedTowardDegrees(m_orientationDegrees, m_turretTargetAngle, m_maxTurnSpeed * deltaSeconds);
+		if (abs(m_orientationDegrees - m_toPlayer.GetOrientationDegrees())< m_shootViewRange) {
 			m_isShooting = true;
 		}
 		else {
@@ -79,7 +85,7 @@ void Scorpio::Update(float deltaSeconds) {
 	}
 	else {
 		m_isShooting = false;
-		m_orientationDegrees += SCORPIO_MAX_TURN_SPEED * deltaSeconds;
+		m_orientationDegrees += m_maxTurnSpeed * deltaSeconds;
 		if (m_orientationDegrees >= 360.f) {
 			m_orientationDegrees -= 360.f;
 		}
@@ -88,7 +94,7 @@ void Scorpio::Update(float deltaSeconds) {
 	//-------------------------------------------------------------------------------------------
 	if (m_isShooting) {
 		m_shootTimer += deltaSeconds;
-		if (m_shootTimer >= SCORPIO_SHOOT_INTERVAL) {
+		if (m_shootTimer >= m_shootInterval) {
 			m_shootTimer = 0.f;
 
 			SoundID shootAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyShoot.wav");
@@ -132,13 +138,13 @@ void Scorpio::Render() const {
 	g_engine->m_renderer->DrawVertexArray(ScorpioVerts);
 
 	Vec2 muzzlePos = m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 1.f);
-	RaycastResult2D tempRaycastResult = g_app->m_game->m_curMap->RaycastVsTiles(muzzlePos, Vec2::MakeFromPolarDegrees(m_orientationDegrees), SCORPIO_MAX_INDICATE_DISTANCE);
+	RaycastResult2D tempRaycastResult = g_app->m_game->m_curMap->RaycastVsTiles(muzzlePos, Vec2::MakeFromPolarDegrees(m_orientationDegrees), m_indicateMaxDistance);
 	DrawGradientLine(
 		muzzlePos,
 		tempRaycastResult.m_impactPos,
 		Rgba8(255, 0, 0, 255),
-		Rgba8(255, 0, 0, static_cast<unsigned char>(255.f * GetClamped(1.f - ((tempRaycastResult.m_impactPos - muzzlePos).GetLength() / SCORPIO_MAX_INDICATE_DISTANCE), 0.f, 1.f))),
-		SCORPIO_INDICATE_THICKNESS
+		Rgba8(255, 0, 0, static_cast<unsigned char>(255.f * GetClamped(1.f - ((tempRaycastResult.m_impactPos - muzzlePos).GetLength() / m_indicateMaxDistance), 0.f, 1.f))),
+		m_indicateThickness
 	);
 }
 
@@ -156,9 +162,6 @@ void Scorpio::RenderDebugInfo() const {
 	DrawCircle(m_position, m_physicsRadius, m_debugPhysicsCircleColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
-
-	DrawLine(m_position, m_raycastResult.m_impactPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
-	DrawDisc(m_raycastResult.m_impactPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
 
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_turretTargetAngle) * (m_physicsRadius + 2.f),

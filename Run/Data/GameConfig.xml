@@ -1,0 +1,70 @@
+<GameConfig
+	windowName = "SD1-A07: Libra Playable"
+	windowAspect="2.f"
+	
+	debugDrawingSubdivision="32"
+	debugSlowdownTimescale="0.1f"
+	debugSpeedupTimescale="4.f"
+	
+	worldSizeX="500.f"
+	worldSizeY="500.f"
+	worldCenterX="250.f"
+	worldCenterY="250.f"
+	viewRatio="2.f"
+	
+	screenSizeX="1600.f"
+	screenSizeY="800.f"
+	screenCenterX="800.f"
+	screenCentreY="400.f"
+	
+	cameraShakeMaxAmplitude="10.f"
+	cameraShakeDecaySpeed="5.f"
+	
+	playerCosmeticRadius="4.f"
+	playerPhysicsRadius="3.25f"
+	playerMaxMoveSpeed="30.f"
+	playerMaxTurnSpeed="180.f"
+	playerTurrentMaxTurnSpeed="360.f"
+	playerShootInterval="0.1f"
+	playerShootOffset="0.25f"
+	
+	scorpioCosmeticRadius="4.5f"
+	scorpioPhysicsRadius="3.75f"
+	scorpioMaxTurnSpeed="90.f"
+	scorpioShootInterval="0.3f"
+	scorpioShootViewRange="5.f"
+	scorpioMaxIndicateDistance="50.f"
+	scorpioIndicateThickness="0.5f"
+	
+	leoCosmeticRadius="4.5f"
+	leoPhysicsRadius="3.25f"
+	leoMaxMoveSpeed="10.f"
+	leoMaxTurnSpeed="90.f"
+	leoTurnViewRange="45.f"
+	leoShootIntervalMin="1.0f"
+	leoShootIntervalMax="1.3f"
+	leoShootViewRange="5.f"
+	
+	ariesCosmeticRadius="4.5f"
+	ariesPhysicsRadius="3.25f"
+	ariesMaxMoveSpeed="10.f"
+	ariesMaxTurnSpeed="90.f"
+	ariesTurnViewRange="45.f"
+	ariesShieldRange="90.f"
+	ariesShieldOffset="0.75f"
+	
+	bulletCosmeticRadius="1.f"
+	bulletPhysicsRadius="0.75f"
+	bulletGoodSpeed="50.f"
+	bulletEvilSpeed="50.f"
+	bulletGoodRandomSpread="5.f"
+	boltCosmeticRadius="1.f"
+	boltPhysicsRadius="0.75f"
+	boltGoodSpeed="50.f"
+	boltEvilSpeed="50.f"
+	
+	tileSize="10.f"
+	tileRaycastStep="0.01f"
+	
+	gameOverDelay="3.f"
+/>

@@ -5,6 +5,8 @@
 #include <vector>
 //-----------------------------------------------------------------------------------------------
 class Game;
+class Map;
+class TileHeatMap;
 
 //-----------------------------------------------------------------------------------------------
 enum EntityType {
@@ -32,7 +34,7 @@ enum EntityFaction {
 class Entity {
 public:
 	virtual ~Entity()=0;
-	Entity(Vec2 startPos, float startOrientation);
+	Entity(Vec2 startPos, float startOrientation, Map* m_map);
 
 	virtual void          Update(float deltaSeconds)                     = 0;
 	virtual void          Render() const                                 = 0;
@@ -65,15 +67,19 @@ public:
 	bool                  m_isDead                                       = false;
 	bool                  m_isGarbage                                    = false;
 	bool                  m_isDisable                                    = false;
+	bool                  m_canSwim                                      = false;
 
 	Vertex*               m_localMesh                                    = nullptr;
 
-	float                 m_debugLineThickness                           = 0.2f;
+	float                 m_debugLineThickness                           = 0.3f;
 	Rgba8                 m_debugCosmeticCircleColor                     = Rgba8(255, 0, 255, 255);
 	Rgba8                 m_debugPhysicsCircleColor                      = Rgba8(0, 255, 255, 255);
 	Rgba8                 m_debugForwardDirectionColor                   = Rgba8(255, 0, 0, 255);
 	Rgba8                 m_debugRightDirectionColor                     = Rgba8(0, 255, 0, 255);
 	Rgba8                 m_debugVelocityColor                           = Rgba8(255, 255, 0, 255);
+
+	Map*                  m_map;
+	TileHeatMap*          m_toTargetDistance                             = nullptr;
 };
 
 //-----------------------------------------------------------------------------------------------

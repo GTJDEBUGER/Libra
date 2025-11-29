@@ -1,0 +1,97 @@
+<TileDefinitions>
+	<TileDefinition
+		name = "grassGround"
+		isSolid = "false"
+		isWater = "false"
+		spriteCoords="0,0"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "stoneWall"
+		isSolid = "true"
+		isWater = "false"
+		spriteCoords="2,3"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "dirtGround"
+		isSolid = "false"
+		isWater = "false"
+		spriteCoords="5,2"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "brickWall"
+		isSolid = "true"
+		isWater = "false"
+		spriteCoords="2,4"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "ceramicGround"
+		isSolid = "false"
+		isWater = "false"
+		spriteCoords="3,6"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "metalWall"
+		isSolid = "true"
+		isWater = "false"
+		spriteCoords="5,6"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "birthPoint"
+		isSolid = "false"
+		isWater = "false"
+		spriteCoords="0,7"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "endPoint"
+		isSolid = "false"
+		isWater = "false"
+		spriteCoords="1,7"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "forestWall"
+		isSolid = "true"
+		isWater = "false"
+		spriteCoords="6,0"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "rockWall"
+		isSolid = "true"
+		isWater = "false"
+		spriteCoords="0,2"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "concreteWall"
+		isSolid = "true"
+		isWater = "false"
+		spriteCoords="7,6"
+		tint="255,255,255"
+	/>
+
+	<TileDefinition
+		name = "waterBody"
+		isSolid = "false"
+		isWater = "true"
+		spriteCoords="5,7"
+		tint="255,255,255"
+	/>
+</TileDefinitions>

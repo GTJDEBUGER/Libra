@@ -9,19 +9,27 @@
 #include "Engine/Math/MathUtils.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Aries::Aries(Vec2 startPos, float startOrientation) : Entity(startPos, startOrientation) {
+Aries::Aries(Vec2 startPos, float startOrientation, Map* map) : Entity(startPos, startOrientation, map) {
 	m_type = ENTITY_TYPE_EVIL_ARIES;
 	m_faction = ENTITY_FACTION_EVIL;
-	m_physicsRadius = ARIES_PHYSICS_RADIUS;
-	m_cosmeticRadius = ARIES_COSMETIC_RADIUS;
+	m_physicsRadius = g_gameConfigBlackboard.GetValue("ariesPhysicsRadius", 0.f);
+	m_cosmeticRadius = g_gameConfigBlackboard.GetValue("ariesCosmeticRadius", 0.f);
+	m_turnViewRange = g_gameConfigBlackboard.GetValue("ariesTurnViewRange", 0.f);
+	m_maxTurnSpeed = g_gameConfigBlackboard.GetValue("ariesMaxTurnSpeed", 0.f);
+	m_maxMoveSpeed = g_gameConfigBlackboard.GetValue("ariesMaxMoveSpeed", 0.f);
+	m_shieldOffset = g_gameConfigBlackboard.GetValue("ariesShieldOffset", 0.f);
+	m_shieldRange = g_gameConfigBlackboard.GetValue("ariesShieldRange", 0.f);
 	m_doesPushEntities = true;
 	m_isPushedByEntities = true;
 	m_isPushedByWalls = true;
 	m_isHitByBullets = true;
 	m_health = 10;
-	m_randomOrientationInterval = ARIES_RANDOM_ORIENTATION_INTERVAL_MIN;
+	m_toTargetDistance = new TileHeatMap(m_map->m_config->dimentions);
+	m_targetCoords = m_map->GetRandomNoneSolidPos();
+	m_nextPos = m_position;
 
 	//-------------------------------------------------------------------------------------------
 	m_localMesh = new Vertex[m_vertexNum];
@@ -49,45 +57,44 @@ void Aries::Update(float deltaSeconds) {
 		m_raycastResult = g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer);
 		if (!m_raycastResult.m_didImpact) {
 			m_canSeePlayer = true;
+			m_targetCoords = (m_map->m_player->m_position / g_app->m_game->m_tileSize).GetIntVec2();
+			m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
+			m_nextPos = GetNextTilePos();
 		}
 		else {
 			m_canSeePlayer = false;
+			m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
 		}
 	}
 	else {
 		m_canSeePlayer = false;
+		m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
 	}
 
 	//-------------------------------------------------------------------------------------------
-	if (m_canSeePlayer) {
-		m_targetAngle = m_toPlayer.GetOrientationDegrees();
-
-		if (abs(m_orientationDegrees - m_toPlayer.GetOrientationDegrees()) < ARIES_TURN_VIEW_RANGE) {
-			m_isMove = true;
-		}
-		else {
-			m_isMove = false;
-		}
-	}
-	else {
-		m_randomOrientationTimer += deltaSeconds;
-		if (m_randomOrientationTimer >= m_randomOrientationInterval) {
-			m_randomOrientationTimer = 0.f;
-			m_randomOrientationInterval = g_app->m_game->m_randomGenerator->RollRandomFloatInRange(ARIES_RANDOM_ORIENTATION_INTERVAL_MIN, ARIES_RANDOM_ORIENTATION_INTERVAL_MAX);
-			m_targetAngle = g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.f, 360.f);
-		}
-
+	m_targetAngle = (m_nextPos - m_position).GetOrientationDegrees();
+	if (abs(m_orientationDegrees - m_targetAngle) < m_turnViewRange) {
 		m_isMove = true;
 	}
+	else {
+		m_isMove = false;
+	}
 
 	//-------------------------------------------------------------------------------------------
-	m_orientationDegrees = GetTurnedTowardDegrees(m_orientationDegrees, m_targetAngle, ARIES_MAX_TURN_SPEED * deltaSeconds);
+	m_orientationDegrees = GetTurnedTowardDegrees(m_orientationDegrees, m_targetAngle, m_maxTurnSpeed * deltaSeconds);
 	if (m_isMove)
-		m_velocity = GetForwardVector() * ARIES_MAX_MOVE_SPEED;
+		m_velocity = GetForwardVector() * m_maxMoveSpeed;
 	else
 		m_velocity = Vec2(0.f, 0.f);
 
 	m_position += m_velocity * deltaSeconds;
+
+	if (IsPointInsideDisc2D(m_nextPos, m_position, m_physicsRadius)) {
+		m_nextPos = GetNextTilePos();
+		if (!m_canSeePlayer && (m_nextPos / g_app->m_game->m_tileSize).GetIntVec2() == m_targetCoords) {
+			m_targetCoords = m_map->GetRandomNoneSolidPos();
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -107,8 +114,8 @@ void Aries::Render() const {
 
 	DrawArc(
 		m_position, 
-		Vec2::MakeFromPolarDegrees(m_orientationDegrees, m_physicsRadius + ARIES_SHIELD_OFFSET),
-		ARIES_SHIELD_RANGE, 
+		Vec2::MakeFromPolarDegrees(m_orientationDegrees, m_physicsRadius + m_shieldOffset),
+		m_shieldRange,
 		Rgba8(255, 0, 0, 0),
 		Rgba8(255, 255, 200, 200),
 		Rgba8(255, 0, 0, 0),
@@ -130,9 +137,6 @@ void Aries::RenderDebugInfo() const {
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
-	DrawLine(m_position, m_raycastResult.m_impactPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
-	DrawDisc(m_raycastResult.m_impactPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
-
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * m_physicsRadius,
 		m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * (m_physicsRadius + 2.f),
 		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
@@ -140,7 +144,20 @@ void Aries::RenderDebugInfo() const {
 		m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees) * (m_physicsRadius + 2.f),
 		Rgba8(0, 0, 255, 128), m_debugLineThickness * 2.f);
 
-	DrawOrientedSector(m_position, m_orientationDegrees, ARIES_SHIELD_RANGE, m_physicsRadius + ARIES_SHIELD_OFFSET, Rgba8(255, 0, 0, 0), Rgba8(255, 0, 0, 255));
+	DrawOrientedSector(m_position, 
+					m_orientationDegrees, 
+					m_shieldRange, 
+					m_physicsRadius + m_shieldOffset,
+					Rgba8(255, 0, 0, 0), 
+					Rgba8(255, 0, 0, 255));
+
+	DrawLine(m_position, m_nextPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
+	DrawDisc(m_nextPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+	if (g_app->m_heatMapDrawIndex > 0 && m_map->m_entityListsByFaction[ENTITY_FACTION_EVIL][g_app->m_heatMapDrawIndex - 1] == this) {
+		DrawLine(m_nextPos, (m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, Rgba8(200, 200, 200, 255), m_debugLineThickness);
+		DrawDisc((m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+	}
+
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -149,4 +166,25 @@ void Aries::GetDamage(int damage) {
 	g_engine->m_audio->StartSound(hitAudio, false, 0.6f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
 
 	m_health -= damage;
+}
+
+//-----------------------------------------------------------------------------------------------
+Vec2 Aries::GetNextTilePos() {
+	IntVec2 curTileCoords = (m_position / g_app->m_game->m_tileSize).GetIntVec2();
+	IntVec2 upTileCoords = curTileCoords + IntVec2(0, 1);
+	IntVec2 downTileCoords = curTileCoords + IntVec2(0, -1);
+	IntVec2 rightTileCoords = curTileCoords + IntVec2(1, 0);
+	IntVec2 leftTileCoords = curTileCoords + IntVec2(-1, 0);
+	float upTileVal = m_toTargetDistance->GetValueAt(upTileCoords);
+	float downTileVal = m_toTargetDistance->GetValueAt(downTileCoords);
+	float rightTileVal = m_toTargetDistance->GetValueAt(rightTileCoords);
+	float leftTileVal = m_toTargetDistance->GetValueAt(leftTileCoords);
+
+	IntVec2 halfOrderedBias1 = upTileVal < downTileVal ? upTileCoords : downTileCoords;
+	float   halfOrderedVal1 = upTileVal < downTileVal ? upTileVal : downTileVal;
+	IntVec2 halfOrderedBias2 = rightTileVal < leftTileVal ? rightTileCoords : leftTileCoords;
+	float   halfOrderedVal2 = rightTileVal < leftTileVal ? rightTileVal : leftTileVal;
+	IntVec2 nextCoords = halfOrderedVal1 < halfOrderedVal2 ? halfOrderedBias1 : halfOrderedBias2;
+	return nextCoords.GetVec2() * g_app->m_game->m_tileSize +
+		Vec2(g_app->m_game->m_tileSize * 0.5f, g_app->m_game->m_tileSize * 0.5f);
 }

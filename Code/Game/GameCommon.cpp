@@ -6,6 +6,7 @@
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Renderer/Renderer.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 
 //-----------------------------------------------------------------------------------------------
 void DrawLine(Vec2 startPosition, Vec2 endPosition, Rgba8 lineColor, float thickness)
@@ -54,38 +55,39 @@ void DrawGradientLine(Vec2 startPosition, Vec2 endPosition, Rgba8 startColor, Rg
 
 //-----------------------------------------------------------------------------------------------
 void DrawArc(Vec2 arcTip, Vec2 fwdDirection, float arcAngle, Rgba8 leftColor, Rgba8 fwdColor, Rgba8 rightColor, float thickness) {
-	for (int i = 0; i < DEBUG_DRAWRING_SUBDIVISION-1; i++) {
+	int drawSubdivision = g_gameConfigBlackboard.GetValue("debugDrawingSubdivision", 3);
+	for (int i = 0; i < drawSubdivision-1; i++) {
 		Rgba8 segmentStartColor = Rgba8(
-			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.r : fwdColor.r, 
-					    i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.r : rightColor.r, 
-						(float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
-			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.g : fwdColor.g,
-				        i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.g : rightColor.g,
-				        (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
-			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.b : fwdColor.b,
-				        i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.b : rightColor.b,
-				        (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
-			(unsigned char)Interpolate(i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.a : fwdColor.a,
-				        i < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.a : rightColor.a,
-				        (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1))
+			(unsigned char)Interpolate(i < drawSubdivision * 0.5f ? leftColor.r : fwdColor.r, 
+					    i < drawSubdivision * 0.5f ? fwdColor.r : rightColor.r, 
+						(float)i / (float)(drawSubdivision - 1)),
+			(unsigned char)Interpolate(i < drawSubdivision * 0.5f ? leftColor.g : fwdColor.g,
+				        i < drawSubdivision * 0.5f ? fwdColor.g : rightColor.g,
+				        (float)i / (float)(drawSubdivision - 1)),
+			(unsigned char)Interpolate(i < drawSubdivision * 0.5f ? leftColor.b : fwdColor.b,
+				        i < drawSubdivision * 0.5f ? fwdColor.b : rightColor.b,
+				        (float)i / (float)(drawSubdivision - 1)),
+			(unsigned char)Interpolate(i < drawSubdivision * 0.5f ? leftColor.a : fwdColor.a,
+				        i < drawSubdivision * 0.5f ? fwdColor.a : rightColor.a,
+				        (float)i / (float)(drawSubdivision - 1))
 			);
 		Rgba8 segmentEndColor = Rgba8(
-			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.r : fwdColor.r,
-						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.r : rightColor.r,
-						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
-			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.g : fwdColor.g,
-						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.g : rightColor.g,
-						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
-			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.b : fwdColor.b,
-						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.b : rightColor.b,
-						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
-			(unsigned char)Interpolate(i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? leftColor.a : fwdColor.a,
-						i + 1 < DEBUG_DRAWRING_SUBDIVISION * 0.5f ? fwdColor.a : rightColor.a,
-						(float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1))
+			(unsigned char)Interpolate(i + 1 < drawSubdivision * 0.5f ? leftColor.r : fwdColor.r,
+						i + 1 < drawSubdivision * 0.5f ? fwdColor.r : rightColor.r,
+						(float)(i + 1) / (float)(drawSubdivision - 1)),
+			(unsigned char)Interpolate(i + 1 < drawSubdivision * 0.5f ? leftColor.g : fwdColor.g,
+						i + 1 < drawSubdivision * 0.5f ? fwdColor.g : rightColor.g,
+						(float)(i + 1) / (float)(drawSubdivision - 1)),
+			(unsigned char)Interpolate(i + 1 < drawSubdivision * 0.5f ? leftColor.b : fwdColor.b,
+						i + 1 < drawSubdivision * 0.5f ? fwdColor.b : rightColor.b,
+						(float)(i + 1) / (float)(drawSubdivision - 1)),
+			(unsigned char)Interpolate(i + 1 < drawSubdivision * 0.5f ? leftColor.a : fwdColor.a,
+						i + 1 < drawSubdivision * 0.5f ? fwdColor.a : rightColor.a,
+						(float)(i + 1) / (float)(drawSubdivision - 1))
 		);
 		DrawGradientLine(
-			arcTip + fwdDirection.GetRotatedByDegrees(-arcAngle*0.5f + arcAngle * (float)i / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
-			arcTip + fwdDirection.GetRotatedByDegrees(-arcAngle * 0.5f + arcAngle * (float)(i + 1) / (float)(DEBUG_DRAWRING_SUBDIVISION - 1)),
+			arcTip + fwdDirection.GetRotatedByDegrees(-arcAngle*0.5f + arcAngle * (float)i / (float)(drawSubdivision - 1)),
+			arcTip + fwdDirection.GetRotatedByDegrees(-arcAngle * 0.5f + arcAngle * (float)(i + 1) / (float)(drawSubdivision - 1)),
 			segmentStartColor,
 			segmentEndColor,
 			thickness
@@ -96,73 +98,76 @@ void DrawArc(Vec2 arcTip, Vec2 fwdDirection, float arcAngle, Rgba8 leftColor, Rg
 //-----------------------------------------------------------------------------------------------
 void DrawCircle(Vec2 centre, float radius, Rgba8 ringColor, float thickness)
 {
-	float angleIncrement = 360.f / (float) DEBUG_DRAWRING_SUBDIVISION; 
-	Vec2 vertexPos[DEBUG_DRAWRING_SUBDIVISION];
-	for (int i = 0; i < DEBUG_DRAWRING_SUBDIVISION; i++) {
+	int drawSubdivision = g_gameConfigBlackboard.GetValue("debugDrawingSubdivision", 3);
+	float angleIncrement = 360.f / (float) drawSubdivision; 
+	std::vector<Vec2> vertexPos;
+	for (int i = 0; i < drawSubdivision; i++) {
 		float angleDegrees = i * angleIncrement;
 		float x = centre.x + radius * CosDegrees(angleDegrees);
 		float y = centre.y + radius * SinDegrees(angleDegrees);
-		vertexPos[i] = Vec2(x, y);
+		vertexPos.push_back(Vec2(x, y));
 		if (i > 0) {
 			DrawLine(vertexPos[i], vertexPos[i - 1], ringColor, thickness);
 		}
 	}
-	DrawLine(vertexPos[0], vertexPos[DEBUG_DRAWRING_SUBDIVISION-1], ringColor, thickness);
+	DrawLine(vertexPos[0], vertexPos[drawSubdivision-1], ringColor, thickness);
 }
 
 //-----------------------------------------------------------------------------------------------
 void DrawDisc(Vec2 centre, float radius, Rgba8 outerColor, Rgba8 innerColor) {
-	Vertex tempMesh[DEBUG_DRAWRING_SUBDIVISION*3];
-	for (int i = 0; i < (DEBUG_DRAWRING_SUBDIVISION-1)*3; i += 3) {
-		tempMesh[i] = Vertex(
-			Vec3(centre.x+radius * CosDegrees(((float)i/3.f + 1.f)  * 360.f/ (float)DEBUG_DRAWRING_SUBDIVISION),
-				 centre.y+radius * SinDegrees(((float)i/3.f + 1.f)  * 360.f/ (float)DEBUG_DRAWRING_SUBDIVISION),
+	int drawSubdivision = g_gameConfigBlackboard.GetValue("debugDrawingSubdivision", 3);
+	std::vector<Vertex> tempMesh;
+	for (int i = 0; i < (drawSubdivision-1)*3; i += 3) {
+		tempMesh.push_back(Vertex(
+			Vec3(centre.x+radius * CosDegrees(((float)i/3.f + 1.f)  * 360.f/ (float)drawSubdivision),
+				 centre.y+radius * SinDegrees(((float)i/3.f + 1.f)  * 360.f/ (float)drawSubdivision),
 				 0.f),
 			outerColor,
 			Vec2(0.f, 0.f)
-		);
-		tempMesh[i + 1] = Vertex(
-			Vec3(centre.x+radius * CosDegrees((float)i/3.f * 360.f / (float)DEBUG_DRAWRING_SUBDIVISION),
-			     centre.y+radius * SinDegrees((float)i/3.f * 360.f / (float)DEBUG_DRAWRING_SUBDIVISION),
+		));
+		tempMesh.push_back(Vertex(
+			Vec3(centre.x+radius * CosDegrees((float)i/3.f * 360.f / (float)drawSubdivision),
+			     centre.y+radius * SinDegrees((float)i/3.f * 360.f / (float)drawSubdivision),
 			     0.f),
 			outerColor,
 			Vec2(0.f, 0.f)
-		);
-		tempMesh[i + 2] = Vertex(
+		));
+		tempMesh.push_back(Vertex(
 			Vec3(centre.x, centre.y, 0.f),
 			innerColor,
 			Vec2(0.f, 0.f)
-		);
+		));
 	}
 
 	
-	tempMesh[DEBUG_DRAWRING_SUBDIVISION * 3 - 3] = Vertex(
+	tempMesh.push_back(Vertex(
 		Vec3(centre.x+radius, centre.y, 0.f),
 		outerColor,
 		Vec2(0.f, 0.f)
-	);
-	tempMesh[DEBUG_DRAWRING_SUBDIVISION * 3 - 2] = Vertex(
-		Vec3(centre.x+radius * CosDegrees(((float)DEBUG_DRAWRING_SUBDIVISION - 1.f) / (float)DEBUG_DRAWRING_SUBDIVISION * 360.f),
-		     centre.y+radius * SinDegrees(((float)DEBUG_DRAWRING_SUBDIVISION - 1.f) / (float)DEBUG_DRAWRING_SUBDIVISION * 360.f),
+	));
+	tempMesh.push_back(Vertex(
+		Vec3(centre.x+radius * CosDegrees(((float)drawSubdivision - 1.f) / (float)drawSubdivision * 360.f),
+		     centre.y+radius * SinDegrees(((float)drawSubdivision - 1.f) / (float)drawSubdivision * 360.f),
 		     0.f),
 		outerColor,
 		Vec2(0.f, 0.f)
-	);
-	tempMesh[DEBUG_DRAWRING_SUBDIVISION*3 - 1] = Vertex(
+	));
+	tempMesh.push_back(Vertex(
 		Vec3(centre.x, centre.y, 0.f),
 		innerColor,
 		Vec2(0.f, 0.f)
-	);
+	));
 
 	g_engine->m_renderer->BindTexture(nullptr);
-	g_engine->m_renderer->DrawVertexArray(DEBUG_DRAWRING_SUBDIVISION * 3, tempMesh);
+	g_engine->m_renderer->DrawVertexArray(drawSubdivision * 3, tempMesh.data());
 }
 
 //-----------------------------------------------------------------------------------------------
 void DrawOrientedSector(Vec2 tip, float fwdDegrees, float apertureDegree, float sectionRadius, Rgba8 tipColor, Rgba8 edgeColor)
 {
-	const int NUM_SEGMENTS = DEBUG_DRAWRING_SUBDIVISION;
-	Vertex tempMesh[DEBUG_DRAWRING_SUBDIVISION * 3];
+	int drawSubdivision = g_gameConfigBlackboard.GetValue("debugDrawingSubdivision", 3);
+	const int NUM_SEGMENTS = drawSubdivision;
+	std::vector<Vertex> tempMesh;
 
 	float halfAperture = apertureDegree * 0.5f;
 	float startAngle = fwdDegrees - halfAperture;
@@ -177,14 +182,13 @@ void DrawOrientedSector(Vec2 tip, float fwdDegrees, float apertureDegree, float 
 		Vec2 point1 = Vec2(tip.x + sectionRadius * CosDegrees(angle1),
 			tip.y + sectionRadius * SinDegrees(angle1));
 
-		int triIndex = i * 3;
-		tempMesh[triIndex + 0] = Vertex(point0.GetVec3(), edgeColor, Vec2(0.f, 0.f));
-		tempMesh[triIndex + 1] = Vertex(point1.GetVec3(), edgeColor, Vec2(0.f, 0.f));
-		tempMesh[triIndex + 2] = Vertex(tip.GetVec3(), tipColor, Vec2(0.f, 0.f));
+		tempMesh.push_back(Vertex(point0.GetVec3(), edgeColor, Vec2(0.f, 0.f)));
+		tempMesh.push_back(Vertex(point1.GetVec3(), edgeColor, Vec2(0.f, 0.f)));
+		tempMesh.push_back(Vertex(tip.GetVec3(), tipColor, Vec2(0.f, 0.f)));
 	}
 
 	g_engine->m_renderer->BindTexture(nullptr);
-	g_engine->m_renderer->DrawVertexArray(NUM_SEGMENTS * 3, tempMesh);
+	g_engine->m_renderer->DrawVertexArray(NUM_SEGMENTS * 3, tempMesh.data());
 }
 
 //-----------------------------------------------------------------------------------------------

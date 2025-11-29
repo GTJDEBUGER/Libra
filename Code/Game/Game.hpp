@@ -37,11 +37,24 @@ public:
 	Camera*                 m_screenCamera               = nullptr;
 	RandomNumberGenerator*  m_randomGenerator            = nullptr;
 	Map*                    m_curMap                     = nullptr;
-	MapConfig               m_mapConfigs[GAME_MAX_MAPS];
 	Map*                    m_maps[GAME_MAX_MAPS];
 	int                     m_curMapIndex                = 0;
 	int                     m_numTilesInViewVertically   = 10;
 	int                     m_numTilesInViewVerticallyInitial = 10;
+	float                   m_tileSize;
+	float                   m_tileRayCastStep;
+	float                   m_viewRatio;
+	float                   m_cameraShakeMaxAmplitude;
+	float                   m_cameraShakeDecay;
+	float                   m_screenSizeX;
+	float                   m_screenSizeY;
+	float                   m_screenCenterX;
+	float                   m_screenCenterY;
+	float					m_worldSizeX;
+	float                   m_worldSizeY;
+	float                   m_worldCenterX;
+	float                   m_worldCenterY;
+	float                   m_cloaseDelay;
 
 private:
 	void                    UpdateCameras(float deltaSeconds);

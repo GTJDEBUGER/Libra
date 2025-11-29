@@ -8,18 +8,20 @@
 #include "Engine/Math/MathUtils.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Player::Player(Vec2 startPos, float startOrientation) : Entity(startPos, startOrientation) {
+Player::Player(Vec2 startPos, float startOrientation, Map* map) : Entity(startPos, startOrientation, map) {
 	m_type = ENTITY_TYPE_GOOD_PLAYER;
 	m_faction = ENTITY_FACTION_GOOD; 
-	m_physicsRadius = PLAYER_PHYSICS_RADIUS;
-	m_cosmeticRadius = PLAYER_COSMETIC_RADIUS;
+	m_physicsRadius = g_gameConfigBlackboard.GetValue("playerPhysicsRadius", 0.f);
+	m_cosmeticRadius = g_gameConfigBlackboard.GetValue("playerCosmeticRadius", 0.f);
 	m_doesPushEntities = true;
 	m_isPushedByEntities = true;
 	m_isPushedByWalls = true;
 	m_isHitByBullets = true;
 	m_health = 10;
+	m_shootInterval = g_gameConfigBlackboard.GetValue("playerShootInterval", 0.f);
 
 	//-------------------------------------------------------------------------------------------
 	m_localMesh = new Vertex[m_vertexNum];
@@ -45,7 +47,7 @@ Player::Player(Vec2 startPos, float startOrientation) : Entity(startPos, startOr
 void Player::Update(float deltaSeconds) {
 	if (m_isDisable) {
 		m_gameOverTimer += deltaSeconds;
-		if(m_gameOverTimer >= GAME_GAMEOVER_DELAY) {
+		if(m_gameOverTimer >= g_app->m_game->m_cloaseDelay) {
 			g_app->m_game->SetNextGameState(GAME_GAMEOVER_MODE);
 		}
 		return;
@@ -66,13 +68,13 @@ void Player::Update(float deltaSeconds) {
 
 	if (m_isShooting) {
 		m_shootTimer += deltaSeconds;
-		if (m_shootTimer >= PLAYER_SHOOT_INTERVAL) {
+		if (m_shootTimer >= m_shootInterval) {
 			m_shootTimer = 0.f;
 
 			SoundID shootAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/PlayerShootNormal.ogg");
 			g_engine->m_audio->StartSound(shootAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.0f, 1.1f));
 
-			Vec2 shootPos = m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * (m_physicsRadius + PLAYER_SHOOT_OFFSET);
+			Vec2 shootPos = m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * (m_physicsRadius + g_gameConfigBlackboard.GetValue("playerShootOffset", 0.f));
 			g_app->m_game->m_curMap->SpawnNewEntity(
 				ENTITY_TYPE_GOOD_BULLET,
 				shootPos,

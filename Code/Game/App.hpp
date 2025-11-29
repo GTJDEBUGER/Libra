@@ -5,8 +5,10 @@ class Game;
 class Camera;
 class Texture;
 class SpriteSheet;
+class BitmapFont;
 
 extern App* g_app;
+extern BitmapFont* g_defaultFont;
 
 //-----------------------------------------------------------------------------------------------
 class App
@@ -33,17 +35,15 @@ public:
 	bool         m_isRunSingleStep              = false;
 	bool         m_isDrawDebugInfo              = false;
 	bool         m_isViewEntireMap              = false;
-	Texture*     m_tileTexture                  = nullptr;
-	SpriteSheet* m_tileSpriteSheet              = nullptr;
+	int          m_heatMapDrawIndex             = 0;
 		    
-	size_t  m_attractBGMPlaybackID;
-	size_t  m_playBGMPlaybackID;
-		    
-private:    
-	void    HandlePlayerInput();
-	void    LoadAudioResources();
-	void    LoadTextureResources();
-	void	InitialTileResources();
+	size_t       m_attractBGMPlaybackID;
+	size_t       m_playBGMPlaybackID;
+		         
+private:         
+	void         HandlePlayerInput();
+	void         LoadAudioResources();
+	void         LoadTextureResources();
 		    
 private:    
 	float        m_lastFrameTime           = 0.f;

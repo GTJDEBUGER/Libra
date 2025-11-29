@@ -8,9 +8,10 @@
 #include "Engine/Renderer/Texture.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
 #include "Engine/Math/MathUtils.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Bullet::Bullet(Vec2 const& position, float orientation, EntityType bulletType) : Entity(position, orientation) {
+Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bulletType) : Entity(position, orientation, map) {
 	m_type = bulletType;
 	m_isPushedByEntities = false;
 	m_doesPushEntities = false;
@@ -20,31 +21,31 @@ Bullet::Bullet(Vec2 const& position, float orientation, EntityType bulletType) :
 	switch (m_type)
 	{
 	case ENTITY_TYPE_GOOD_BULLET:
-		m_physicsRadius = BULLET_PHYSICS_RADIUS;
-		m_cosmeticRadius = BULLET_COSMETIC_RADIUS;
-		m_faction = ENTITY_FACTION_GOOD;
-		m_velocity = GetForwardVector() * BULLET_GOOD_SPEED;
+		m_physicsRadius = g_gameConfigBlackboard.GetValue("bulletPhysicsRadius", 0.f);
+		m_cosmeticRadius = g_gameConfigBlackboard.GetValue("bulletCosmeticRadius", 0.f);
+		m_faction = ENTITY_FACTION_NEUTRAL;
+		m_velocity = GetForwardVector() * g_gameConfigBlackboard.GetValue("bulletGoodSpeed", 0.f);
 		m_health = 3;
 		break;
 	case ENTITY_TYPE_EVIL_BULLET:
-		m_physicsRadius = BULLET_PHYSICS_RADIUS;
-		m_cosmeticRadius = BULLET_COSMETIC_RADIUS;
-		m_faction = ENTITY_FACTION_EVIL;
-		m_velocity = GetForwardVector() * BULLET_EVIL_SPEED;
+		m_physicsRadius = g_gameConfigBlackboard.GetValue("bulletPhysicsRadius", 0.f);
+		m_cosmeticRadius = g_gameConfigBlackboard.GetValue("bulletCosmeticRadius", 0.f);
+		m_faction = ENTITY_FACTION_NEUTRAL;
+		m_velocity = GetForwardVector() * g_gameConfigBlackboard.GetValue("bulletEvilSpeed", 0.f);
 		m_health = 1;
 		break;
 	case ENTITY_TYPE_GOOD_BOLT:
-		m_physicsRadius = BOLT_PHYSICS_RADIUS;
-		m_cosmeticRadius = BOLT_COSMETIC_RADIUS;
-		m_faction = ENTITY_FACTION_GOOD;
-		m_velocity = GetForwardVector() * BOLT_GOOD_SPEED;
+		m_physicsRadius = g_gameConfigBlackboard.GetValue("boltPhysicsRadius", 0.f);
+		m_cosmeticRadius = g_gameConfigBlackboard.GetValue("boltCosmeticRadius", 0.f);
+		m_faction = ENTITY_FACTION_NEUTRAL;
+		m_velocity = GetForwardVector() * g_gameConfigBlackboard.GetValue("boltGoodSpeed", 0.f);
 		m_health = 1;
 		break;
 	case ENTITY_TYPE_EVIL_BOLT:
-		m_physicsRadius = BOLT_PHYSICS_RADIUS;
-		m_cosmeticRadius = BOLT_COSMETIC_RADIUS;
-		m_faction = ENTITY_FACTION_EVIL;
-		m_velocity = GetForwardVector() * BOLT_EVIL_SPEED;
+		m_physicsRadius = g_gameConfigBlackboard.GetValue("boltPhysicsRadius", 0.f);
+		m_cosmeticRadius = g_gameConfigBlackboard.GetValue("boltCosmeticRadius", 0.f);
+		m_faction = ENTITY_FACTION_NEUTRAL;
+		m_velocity = GetForwardVector() * g_gameConfigBlackboard.GetValue("boltEvilSpeed", 0.f);
 		m_health = 1;
 		break;
 	default:
@@ -70,6 +71,8 @@ Bullet::Bullet(Vec2 const& position, float orientation, EntityType bulletType) :
 	}
 
 	g_app->m_game->m_curMap->PushPointOutOfReflectShield(m_position);
+
+	m_bulletSpread = g_gameConfigBlackboard.GetValue("bulletGoodRandomSpread", 0.f);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -91,10 +94,11 @@ void Bullet::Update(float deltaSeconds) {
 		SoundID hitAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/BulletBounce.wav");
 		g_engine->m_audio->StartSound(hitAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.f, 1.2f));
 
-		IntVec2 hitTileCoords = IntVec2(static_cast<int>(nextPosition.x / TILE_SIZE), static_cast<int>(nextPosition.y / TILE_SIZE));
-		IntVec2 currentTileCoords = IntVec2(static_cast<int>(m_position.x / TILE_SIZE), static_cast<int>(m_position.y / TILE_SIZE));
+		IntVec2 hitTileCoords = IntVec2(static_cast<int>(nextPosition.x / g_app->m_game->m_tileSize), static_cast<int>(nextPosition.y / g_app->m_game->m_tileSize));
+		IntVec2 currentTileCoords = IntVec2(static_cast<int>(m_position.x / g_app->m_game->m_tileSize), static_cast<int>(m_position.y / g_app->m_game->m_tileSize));
 		IntVec2 hitNormal = currentTileCoords - hitTileCoords;
-		Vec2 spreadReflectNormal = hitNormal.GetVec2().GetRotatedByDegrees(g_app->m_game->m_randomGenerator->RollRandomFloatInRange(-BULLET_GOOD_RANDOM_SPREAD, BULLET_GOOD_RANDOM_SPREAD)).GetNormalized();
+
+		Vec2 spreadReflectNormal = hitNormal.GetVec2().GetRotatedByDegrees(g_app->m_game->m_randomGenerator->RollRandomFloatInRange(-m_bulletSpread, m_bulletSpread)).GetNormalized();
 		m_velocity.Reflect(spreadReflectNormal);
 		m_orientationDegrees = m_velocity.GetOrientationDegrees();
 		m_position += m_velocity * deltaSeconds;

@@ -2,6 +2,9 @@
 #include "Game/Tile.hpp"
 #include "Entity.hpp"
 #include "Engine/Math/MathUtils.hpp"
+#include "Engine/Core/TileHeatMap.hpp"
+#include <string>
+#include <map>
 
 //-----------------------------------------------------------------------------------------------
 class RandomNumberGenerator;
@@ -12,76 +15,93 @@ class SpriteSheet;
 //-----------------------------------------------------------------------------------------------
 struct MapConfig
 {
-	bool     initialPlayer = true;
-	Vec2     birthPos = Vec2(15.f, 15.f);
-	Vec2     endPos = Vec2(495.f, 495.f);
-	IntVec2  dimentions = IntVec2(50, 50);
-	TileType boundaryTile = TILE_TYPE_FORREST_BOUNDARY;
-	TileType groundTile = TILE_TYPE_GRASS_GROUND;
-	TileType groundSecondTile = TILE_TYPE_UNDEFINED;
-	float    groundSecondTileRate = 0.3f;
-	TileType wallTile = TILE_TYPE_STONE_WALL;
-	float    wallRate = 0.2f;
-	int      ariesNum = 10;
-	int      leoNum = 10;
-	int      scorpioNum = 10;
+	std::string name = "undefineMap";
+	bool        initialPlayer = true;
+	Vec2        birthPos = Vec2(15.f, 15.f);
+	Vec2        endPos = Vec2(495.f, 495.f);
+	IntVec2     dimentions = IntVec2(50, 50);
+	std::string boundaryTile = "forestWall";
+	std::string groundTile = "grassGround";
+	std::string groundSecondTile = "undefineTile";
+	float       groundSecondTileRate = 0.f;
+	std::string wormTile1 = "stoneWall";
+	int         wormTile1Num = 10;
+	int         wormTile1Length = 10;
+	std::string wormTile2 = "undefineTile";
+	int         wormTile2Num = 0;
+	int         wormTile2Length = 0;
+	int         ariesNum = 10;
+	int         leoNum = 10;
+	int         scorpioNum = 10;
+	static std::map<std::string, MapConfig> s_configs;
 	
 	MapConfig() = default;
 	MapConfig(
-		bool     initialPlayer,
-		Vec2     birthPos,
-		Vec2     endPos,
-		IntVec2  dimentions,
-		TileType boundaryTile,
-		TileType groundTile,
-		TileType groundSecondTile,
-		float    groundSecondTileRate,
-		TileType wallTile,
-		float    wallRate,
-		int      ariesNum,
-		int      leoNum,
-		int      scorpioNum
+		std::string namse,
+		bool        initialPlayer,
+		Vec2        birthPos,
+		Vec2        endPos,
+		IntVec2     dimentions,
+		std::string boundaryTile,
+		std::string groundTile,
+		std::string groundSecondTile,
+		float       groundSecondTileRate,
+		std::string wormTile1,
+		int         wormTile1Num,
+		int         wormTile1Length,
+		std::string wormTile2,
+		int         wormTile2Num,
+		int         wormTile2Length,
+		int         ariesNum,
+		int         leoNum,
+		int         scorpioNum
 	);
+	static void InitializeMapConfigs();
 };
 
 //-----------------------------------------------------------------------------------------------
 class Map {
 public:
-	Map(Game* game, MapConfig config);
+	Map(Game* game, MapConfig* config);
 	~Map();
 
-	void                Update(float deltaSeconds);
-	void                Render() const;
-	void                RenderDebugInfo() const;
-	void                ResetTileAt(IntVec2 tileCoords, TileType newType);
-	Tile*               GetTileAt(IntVec2 tileCoords);
-	Tile*               GetTileAtWorldPos(Vec2 worldPos);
-	void                SetMap();
-	Entity*             SpawnNewEntity(EntityType type, Vec2 const& position, float orientation);
-	void                AddEntityToMap(Entity& entity);
-	void                RemoveEntityFromMap(Entity& entity);
-	bool                IsPointInSolidTile(Vec2 point);
-	bool                IsPointInReflectShield(Vec2 point, Vec2& out_hitNoraml);
-	bool                IsPointInReflectShield(Vec2 point);
-	bool                PushPointOutOfReflectShield(Vec2& point);
-	bool                IsPointInBirthOrEndRegion(Vec2 point);
-	bool                IsTileSolid(IntVec2 tileCoords);
-	RaycastResult2D     RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist);
-
+	void						Update(float deltaSeconds);
+	void						Render() const;
+	void						RenderDebugInfo() const;
+	void						ResetTileAt(IntVec2 tileCoords, TileDefinition* newDef);
+	Tile*						GetTileAt(IntVec2 tileCoords);
+	Tile*						GetTileAtWorldPos(Vec2 worldPos);
+	IntVec2                     GetRandomNoneSolidPos(bool treatWaterAsSolid=true);
+	void                        SetMap();
+	Entity*						SpawnNewEntity(EntityType type, Vec2 const& position, float orientation);
+	void						AddEntityToMap(Entity& entity);
+	void						RemoveEntityFromMap(Entity& entity);
+	bool						IsPointInSolidTile(Vec2 point);
+	bool						IsPointInReflectShield(Vec2 point, Vec2& out_hitNoraml);
+	bool						IsPointInReflectShield(Vec2 point);
+	bool                        IsPointInScorpio(Vec2 point);
+	bool						PushPointOutOfReflectShield(Vec2& point);
+	bool						IsPointInBirthOrEndRegion(Vec2 point);
+	bool						IsTileSolid(IntVec2 tileCoords, bool isWaterSolid = true);
+	RaycastResult2D				RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist);
+	void                        PopulateDijkstraMap(TileHeatMap& out_dijkstraMap, IntVec2 startCoords, float maxCost, bool treatWaterAsSolid = true, bool treatScorpioAsSolid=false);
+	
 public:
-	MapConfig                   m_config;
+	MapConfig*                  m_config;
 	std::vector<Tile>           m_tiles;
 	EntityList                  m_allEntities;
 	EntityList                  m_entityListsByType[ENTITY_TYPE_NUM];
+	EntityList                  m_entityListsByFaction[ENTITY_FACTION_NUM];
 	RandomNumberGenerator*      m_randomNumberGenerator;
 	Player*                     m_player                 = nullptr;
 	Game*                       m_game                   = nullptr;
+	TileHeatMap*                m_toEndDistance          = nullptr;
 
 private:
-	void InitialTileResources();
-	void CollideEntitiesVsEntities();
-	void CollideEntitiesVsWalls();
-	void CollideBulletsVsOthers();
-	void CollectGarbageEntities();
-	void CollectDeadEntities();
+	void						CollideEntitiesVsEntities();
+	void						CollideEntitiesVsWalls();
+	void						CollideBulletsVsOthers();
+	void						CollectGarbageEntities();
+	void						CollectDeadEntities();
+	void                        RenderHeatmap(TileHeatMap* heatMap) const;
 };
