@@ -120,6 +120,7 @@ void Leo::Update(float deltaSeconds) {
 	
 	if (IsPointInsideDisc2D(m_nextPos, m_position, m_physicsRadius)) {
 		m_nextPos = GetNextTilePos();
+
 		if (!m_canSeePlayer && (m_nextPos / g_app->m_game->m_tileSize).GetIntVec2() == m_targetCoords) {
 			m_targetCoords = m_map->GetRandomNoneSolidPos();
 		}
@@ -178,11 +179,11 @@ void Leo::RenderDebugInfo() const {
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
-	DrawLine(m_position, m_nextPos, Rgba8(200, 200, 200, 255), m_debugLineThickness);
-	DrawDisc(m_nextPos, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+	DrawLine(m_position, m_nextPos, Rgba8(100, 100, 100, 255), m_debugLineThickness);
+	DrawDisc(m_nextPos, 0.5f, Rgba8(100, 100, 100, 255), Rgba8(200, 200, 200, 255));
 	if (g_app->m_heatMapDrawIndex > 0 && m_map->m_entityListsByFaction[ENTITY_FACTION_EVIL][g_app->m_heatMapDrawIndex - 1] == this) {
-		DrawLine(m_nextPos, (m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, Rgba8(200, 200, 200, 255), m_debugLineThickness);
-		DrawDisc((m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, 0.5f, Rgba8(200, 200, 200, 255), Rgba8(200, 200, 200, 255));
+		DrawLine(m_position, (m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, Rgba8(255, 255, 255, 255), m_debugLineThickness);
+		DrawDisc((m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, 0.5f, Rgba8(255, 255, 255, 255), Rgba8(255, 255, 255, 255));
 	}
 
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * m_physicsRadius,

@@ -43,7 +43,7 @@
 	leoTurnViewRange="45.f"
 	leoShootIntervalMin="1.0f"
 	leoShootIntervalMax="1.3f"
-	leoShootViewRange="5.f"
+	leoShootViewRange="15.f"
 	
 	ariesCosmeticRadius="4.5f"
 	ariesPhysicsRadius="3.25f"
@@ -53,15 +53,30 @@
 	ariesShieldRange="90.f"
 	ariesShieldOffset="0.75f"
 	
+	capricornCosmeticRadius="4.5f"
+	capricornPhysicsRadius="3.25f"
+	capricornMaxMoveSpeed="10.f"
+	capricornMaxTurnSpeed="90.f"
+	capricornTurnViewRange="45.f"
+	capricornShootIntervalMin="1.0f"
+	capricornShootIntervalMax="1.3f"
+	capricornShootViewRange="15.f"
+	
 	bulletCosmeticRadius="1.f"
 	bulletPhysicsRadius="0.75f"
 	bulletGoodSpeed="50.f"
 	bulletEvilSpeed="50.f"
 	bulletGoodRandomSpread="5.f"
+	
 	boltCosmeticRadius="1.f"
 	boltPhysicsRadius="0.75f"
 	boltGoodSpeed="50.f"
 	boltEvilSpeed="50.f"
+	
+	missileCosmeticRadius="1.f"
+	missilePhysicsRadius="0.75f"
+	missileGoodSpeed="50.f"
+	missileEvilSpeed="50.f"
 	
 	tileSize="10.f"
 	tileRaycastStep="0.01f"

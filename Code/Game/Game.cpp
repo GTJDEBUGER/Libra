@@ -43,6 +43,7 @@ Game::Game()
 		m_maps[i-1] = new Map(this, &MapConfig::s_configs[levelName]);
 	}
 	m_curMap = m_maps[0];
+
 	if (g_app!=nullptr && g_app->m_isViewEntireMap) {
 		m_numTilesInViewVertically = m_curMap->m_config->dimentions.y;
 	}
@@ -111,6 +112,8 @@ void Game::Update(float deltaSeconds)
 		g_engine->m_audio->SetSoundPlaybackSpeed(g_app->m_playBGMPlaybackID, g_app->m_timeScale);
 		m_curMap->Update(deltaSeconds);
 		UpdateCameras(deltaSeconds);
+
+		CheckMapTransition(deltaSeconds);
 	}
 	
 	//-----------------------------------------------------------------------------------------------
@@ -140,6 +143,7 @@ void Game::Render() const
 		if (g_app->m_isPause) {
 			RenderPauseMask();
 		}
+		RenderMapTransitionMask();
 
 		g_engine->m_renderer->EndCamera(*m_screenCamera);
 	}
@@ -391,4 +395,58 @@ void Game::RenderTestGameUI() const {
 //---------------------------------------------------------------------------------------------------
 void Game::DecayCameraShake(float deltaSeconds) {
 	m_curCameraShakeAmp = GetClamped(m_curCameraShakeAmp - deltaSeconds * m_cameraShakeDecay, 0.f, m_cameraShakeMaxAmplitude);
+}
+
+//---------------------------------------------------------------------------------------------------
+void Game::RenderMapTransitionMask() const {
+	float curAlpha = Interpolate(0.f, 255.f, m_fadeInOutTimer / m_fadeInOutDuration);
+	DrawAABB(Vec2(0, 0),
+		Vec2(m_screenSizeX, m_screenSizeY),
+		Rgba8(0, 0, 0, static_cast<unsigned char>(curAlpha)),
+		Rgba8(0, 0, 0, static_cast<unsigned char>(curAlpha)),
+		Rgba8(0, 0, 0, static_cast<unsigned char>(curAlpha)));
+}
+
+//---------------------------------------------------------------------------------------------------
+void Game::CheckMapTransition(float deltaSeconds) {
+	if (m_isFadeOutMap) {
+		m_curMap->m_player->m_canOperate = false;
+		m_fadeInOutTimer += deltaSeconds;
+		FadeOutMap();
+		if (m_fadeInOutTimer > m_fadeInOutDuration) {
+			m_fadeInOutTimer = m_fadeInOutDuration;
+			LoadNextMap();
+			m_isFadeOutMap = false;
+			m_isFadeInMap = true;
+		}
+	}
+	else if (m_isFadeInMap) {
+		m_fadeInOutTimer -= deltaSeconds;
+		FadeInMap();
+		if (m_fadeInOutTimer < 0.f) {
+			m_fadeInOutTimer = 0.f;
+			m_curMap->m_player->m_canOperate = true;
+			m_isFadeInMap = false;
+		}
+	}
+}
+
+//---------------------------------------------------------------------------------------------------
+void Game::FadeOutMap() {
+	float targetAngularSpeed = g_gameConfigBlackboard.GetValue("playerMaxTurnSpeed", 0.f) * 10.f;
+	m_curMap->m_player->m_curBodyAngularSpeed = Interpolate(0.f, targetAngularSpeed, m_fadeInOutTimer / m_fadeInOutDuration);
+	m_curMap->m_player->m_bodyTargetAngle = m_curMap->m_player->m_orientationDegrees + 90.f;
+	m_curMap->m_player->m_curBodySpeed = 0.f;
+	m_curMap->m_player->m_curTurretAngularSpeed = 0.f;
+	m_curMap->m_player->m_scale = Interpolate(10.f, 0.f, m_fadeInOutTimer / m_fadeInOutDuration);
+}
+
+//---------------------------------------------------------------------------------------------------
+void Game::FadeInMap() {
+	float maxAngularSpeed = g_gameConfigBlackboard.GetValue("playerMaxTurnSpeed", 0.f)*10.f;
+	m_curMap->m_player->m_curBodyAngularSpeed = Interpolate(0.f, maxAngularSpeed, m_fadeInOutTimer / m_fadeInOutDuration);
+	m_curMap->m_player->m_bodyTargetAngle = m_curMap->m_player->m_orientationDegrees + 90.f;
+	m_curMap->m_player->m_curBodySpeed = 0.f;
+	m_curMap->m_player->m_curTurretAngularSpeed = 0.f;
+	m_curMap->m_player->m_scale = Interpolate(10.f, 0.f, m_fadeInOutTimer / m_fadeInOutDuration);
 }

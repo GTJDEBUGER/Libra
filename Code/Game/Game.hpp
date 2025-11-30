@@ -55,6 +55,10 @@ public:
 	float                   m_worldCenterX;
 	float                   m_worldCenterY;
 	float                   m_cloaseDelay;
+	
+	bool                    m_isFadeOutMap               = false;
+	bool                    m_isFadeInMap                = false;
+	float                   m_fadeInOutDuration          = 1.f;
 
 private:
 	void                    UpdateCameras(float deltaSeconds);
@@ -67,8 +71,12 @@ private:
 	void                    RenderTestAttractMode() const;
 	void                    RenderTestGamePlay() const;
 	void                    RenderTestGameUI() const;
+	void                    RenderMapTransitionMask() const;
 
 	void                    DecayCameraShake(float deltaSeconds);
+	void                    CheckMapTransition(float deltaSeconds);
+	void                    FadeOutMap();
+	void                    FadeInMap();
 
 private:
 	GameState               m_lastGameState                 = GAME_ATTRACT_MODE;
@@ -79,4 +87,6 @@ private:
 	float                   m_deltaSeconds                  = 0.f;
 						    
 	float                   m_curCameraShakeAmp             = 0.f;
+
+	float                   m_fadeInOutTimer                = 0.f;
 };

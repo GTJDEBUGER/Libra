@@ -1,6 +1,8 @@
 <MapDefinitions>
 	<MapDefinition
 		name="level1"
+		mapImageName=""
+		mapImageOffset="0,0"
 		initialPlayer ="true"
 		birthPosition="15.f,15.f"
 		endPosition="185.f,185.f"
@@ -18,10 +20,13 @@
 		ariesNum="2"
 		leoNum="4"
 		scorpioNum="2"
+		capricornNum="0"
 	/>
 
 	<MapDefinition
 		name="level2"
+		mapImageName=""
+		mapImageOffset="0,0"
 		initialPlayer ="false"
 		birthPosition="15.f,15.f"
 		endPosition="185.f,385.f"
@@ -39,10 +44,13 @@
 		ariesNum="4"
 		leoNum="8"
 		scorpioNum="4"
+		capricornNum="0"
 	/>
 
 	<MapDefinition
 		name="level3"
+		mapImageName=""
+		mapImageOffset="0,0"
 		initialPlayer ="false"
 		birthPosition="15.f,15.f"
 		endPosition="385.f,185.f"
@@ -60,5 +68,30 @@
 		ariesNum="4"
 		leoNum="8"
 		scorpioNum="4"
+		capricornNum="0"
+	/>
+
+	<MapDefinition
+		name="level4"
+		mapImageName="waterWorld"
+		mapImageOffset="0,0"
+		initialPlayer ="false"
+		birthPosition="35.f,35.f"
+		endPosition="265.f,265.f"
+		dimentions="30,30"
+		boundaryTile="undefineTile"
+		groundTile="undefineTile"
+		groundSecondTile="undefineTile"
+		secondTileRate="0.f"
+		worm1Tile="undedineTile"
+		worm1Num="0"
+		worm1Length="0"
+		worm2Tile="undefineTile"
+		worm2Num="0"
+		worm2Length="0"
+		ariesNum="0"
+		leoNum="0"
+		scorpioNum="0"
+		capricornNum="8"
 	/>
 </MapDefinitions>

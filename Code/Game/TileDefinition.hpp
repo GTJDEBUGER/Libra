@@ -10,7 +10,7 @@ class TileDefinition {
 public:
 	TileDefinition() = default;
 	~TileDefinition() = default;
-	explicit TileDefinition(std::string name, AABB2 spriteUV, Rgba8 m_tintColor, bool isSolid, bool isWater = false);
+	explicit TileDefinition(std::string name, AABB2 spriteUV, Rgba8 tintColor, bool isSolid, bool isWater = false, Rgba8 lookUpColor = Rgba8(0,0,0,0));
 	static void InitializeTileDefs();
 
 public:
@@ -20,4 +20,5 @@ public:
 	bool m_isSolid = false;
 	bool m_isWater = false;
 	std::string m_name = "undefineTile";
+	Rgba8 m_lookUpColor = Rgba8(0, 0, 0, 0);
 };

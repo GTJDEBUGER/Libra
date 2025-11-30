@@ -5,6 +5,7 @@
 		isWater = "false"
 		spriteCoords="0,0"
 		tint="255,255,255"
+		lookUpColor="0,128,0"
 	/>
 
 	<TileDefinition
@@ -13,6 +14,7 @@
 		isWater = "false"
 		spriteCoords="2,3"
 		tint="255,255,255"
+		lookUpColor="80,80,80"
 	/>
 
 	<TileDefinition
@@ -21,6 +23,7 @@
 		isWater = "false"
 		spriteCoords="5,2"
 		tint="255,255,255"
+		lookUpColor="99,70,47"
 	/>
 
 	<TileDefinition
@@ -29,6 +32,7 @@
 		isWater = "false"
 		spriteCoords="2,4"
 		tint="255,255,255"
+		lookUpColor="144,144,144"
 	/>
 
 	<TileDefinition
@@ -37,6 +41,7 @@
 		isWater = "false"
 		spriteCoords="3,6"
 		tint="255,255,255"
+		lookUpColor="146,146,146"
 	/>
 
 	<TileDefinition
@@ -45,6 +50,7 @@
 		isWater = "false"
 		spriteCoords="5,6"
 		tint="255,255,255"
+		lookUpColor="208,208,208"
 	/>
 
 	<TileDefinition
@@ -53,6 +59,7 @@
 		isWater = "false"
 		spriteCoords="0,7"
 		tint="255,255,255"
+		lookUpColor="162,29,0"
 	/>
 
 	<TileDefinition
@@ -61,6 +68,7 @@
 		isWater = "false"
 		spriteCoords="1,7"
 		tint="255,255,255"
+		lookUpColor="219,201,219"
 	/>
 
 	<TileDefinition
@@ -69,6 +77,7 @@
 		isWater = "false"
 		spriteCoords="6,0"
 		tint="255,255,255"
+		lookUpColor="0,64,32"
 	/>
 
 	<TileDefinition
@@ -77,6 +86,7 @@
 		isWater = "false"
 		spriteCoords="0,2"
 		tint="255,255,255"
+		lookUpColor="96,93,93"
 	/>
 
 	<TileDefinition
@@ -85,6 +95,7 @@
 		isWater = "false"
 		spriteCoords="7,6"
 		tint="255,255,255"
+		lookUpColor="152,146,133"
 	/>
 
 	<TileDefinition
@@ -93,5 +104,15 @@
 		isWater = "true"
 		spriteCoords="5,7"
 		tint="255,255,255"
+		lookUpColor="21,108,153"
+	/>
+
+	<TileDefinition
+		name = "crystalWall"
+		isSolid = "true"
+		isWater = "false"
+		spriteCoords="6,6"
+		tint="255,255,255"
+		lookUpColor="0,160,160"
 	/>
 </TileDefinitions>

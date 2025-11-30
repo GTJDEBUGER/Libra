@@ -32,6 +32,9 @@ public:
 
 	bool             m_isNoClip            = false;
 	bool             m_isInvincible        = false;
+	bool             m_canOperate          = true;
+
+	float            m_scale               = 10.f;
 
 private:
 	float            m_shootInterval;

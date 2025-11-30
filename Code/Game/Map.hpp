@@ -16,6 +16,8 @@ class SpriteSheet;
 struct MapConfig
 {
 	std::string name = "undefineMap";
+	std::string mapImageName = "";
+	IntVec2     mapImageOffset = IntVec2(0,0);
 	bool        initialPlayer = true;
 	Vec2        birthPos = Vec2(15.f, 15.f);
 	Vec2        endPos = Vec2(495.f, 495.f);
@@ -33,11 +35,14 @@ struct MapConfig
 	int         ariesNum = 10;
 	int         leoNum = 10;
 	int         scorpioNum = 10;
+	int         capricornNum = 10;
 	static std::map<std::string, MapConfig> s_configs;
 	
 	MapConfig() = default;
 	MapConfig(
 		std::string namse,
+		std::string mapImageName,
+		IntVec2     mapImageOffset,
 		bool        initialPlayer,
 		Vec2        birthPos,
 		Vec2        endPos,
@@ -54,7 +59,8 @@ struct MapConfig
 		int         wormTile2Length,
 		int         ariesNum,
 		int         leoNum,
-		int         scorpioNum
+		int         scorpioNum,
+		int         capricornNum
 	);
 	static void InitializeMapConfigs();
 };
@@ -73,7 +79,7 @@ public:
 	Tile*						GetTileAtWorldPos(Vec2 worldPos);
 	IntVec2                     GetRandomNoneSolidPos(bool treatWaterAsSolid=true);
 	void                        SetMap();
-	Entity*						SpawnNewEntity(EntityType type, Vec2 const& position, float orientation);
+	Entity*						SpawnNewEntity(EntityType type, Vec2 const& position, float orientation, Entity* trackTarget=nullptr);
 	void						AddEntityToMap(Entity& entity);
 	void						RemoveEntityFromMap(Entity& entity);
 	bool						IsPointInSolidTile(Vec2 point);

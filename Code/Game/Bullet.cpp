@@ -11,13 +11,13 @@
 #include "Engine/Core/EngineCommon.hpp"
 
 //-----------------------------------------------------------------------------------------------
-Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bulletType) : Entity(position, orientation, map) {
+Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bulletType, Entity* trackTarget) : Entity(position, orientation, map) {
 	m_type = bulletType;
 	m_isPushedByEntities = false;
 	m_doesPushEntities = false;
 	m_isPushedByWalls = false;
 	m_isHitByBullets = false;
-	
+
 	switch (m_type)
 	{
 	case ENTITY_TYPE_GOOD_BULLET:
@@ -46,6 +46,15 @@ Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bul
 		m_cosmeticRadius = g_gameConfigBlackboard.GetValue("boltCosmeticRadius", 0.f);
 		m_faction = ENTITY_FACTION_NEUTRAL;
 		m_velocity = GetForwardVector() * g_gameConfigBlackboard.GetValue("boltEvilSpeed", 0.f);
+		m_health = 1;
+		break;
+	case ENTITY_TYPE_EVIL_MISSILE:
+		m_physicsRadius = g_gameConfigBlackboard.GetValue("missilePhysicsRadius", 0.f);
+		m_cosmeticRadius = g_gameConfigBlackboard.GetValue("missleCosmeticRadius", 0.f);
+		m_trackTarget = trackTarget;
+		m_speed = g_gameConfigBlackboard.GetValue("missileEvilSpeed", 0.f);
+		m_faction = ENTITY_FACTION_NEUTRAL;
+		m_velocity = GetForwardVector() * m_speed;
 		m_health = 1;
 		break;
 	default:
@@ -79,15 +88,21 @@ Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bul
 void Bullet::Update(float deltaSeconds) {
 	if (m_isGarbage) return;
 
+	if (m_trackTarget != nullptr) {
+		m_velocity = (m_trackTarget->m_position - m_position).GetNormalized() * m_speed;
+	}
+
 	Vec2 nextPosition = m_position + m_velocity * deltaSeconds;
 	bool hasHitWall = g_app->m_game->m_curMap->IsPointInSolidTile(nextPosition);
 	Vec2 reflectShieldNormal;
 	bool hasHitReflectShield = g_app->m_game->m_curMap->IsPointInReflectShield(nextPosition, reflectShieldNormal);
 
 	if (!hasHitWall && !hasHitReflectShield && (m_type == ENTITY_TYPE_GOOD_BULLET || m_type == ENTITY_TYPE_GOOD_BOLT)) {
-			m_position = nextPosition;
+		m_orientationDegrees = m_velocity.GetOrientationDegrees();
+		m_position = nextPosition;
 	}
-	else if (!hasHitWall && (m_type == ENTITY_TYPE_EVIL_BULLET || m_type == ENTITY_TYPE_EVIL_BOLT)) {
+	else if (!hasHitWall && (m_type == ENTITY_TYPE_EVIL_BULLET || m_type == ENTITY_TYPE_EVIL_BOLT || m_type == ENTITY_TYPE_EVIL_MISSILE)) {
+		m_orientationDegrees = m_velocity.GetOrientationDegrees();
 		m_position = nextPosition;
 	}
 	else if(hasHitWall){
@@ -146,6 +161,9 @@ void Bullet::Render() const {
 		break;
 	case ENTITY_TYPE_EVIL_BOLT:
 		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyBolt.png");
+		break;
+	case ENTITY_TYPE_EVIL_MISSILE:
+		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyBullet.png");
 		break;
 	default:
 		break;

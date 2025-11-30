@@ -200,11 +200,11 @@ void App::HandlePlayerInput(){
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F9)) {
-		if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+		if (m_game->GetCurGameState() == GAME_PLAYING_MODE && !m_game->m_isFadeInMap && !m_game->m_isFadeOutMap) {
 			SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
 			g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
 
-			m_game->LoadNextMap();
+			m_game->m_isFadeOutMap = true;
 		}
 
 		if (m_isViewEntireMap) {
@@ -269,7 +269,7 @@ void App::HandlePlayerInput(){
 		m_isSpeedUp = false;
 	}
 
-	if (m_game->m_curMap != nullptr) {
+	if (m_game->m_curMap != nullptr && m_game->m_curMap->m_player->m_canOperate) {
 		//Control Game
 		//-------------------------------------------------------------------------------------------
 		bool isKeyboardMove = false;

@@ -1,6 +1,6 @@
 #pragma once
 //Game related setting						          
-constexpr int   GAME_MAX_MAPS                         = 3;
+constexpr int   GAME_MAX_MAPS                         = 4;
 
 struct Vertex;
 struct Vec2;

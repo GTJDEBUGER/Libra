@@ -55,6 +55,9 @@
     <ClCompile Include="Aries.cpp">
       <Filter>Gameplay</Filter>
     </ClCompile>
+    <ClCompile Include="Capricorn.cpp">
+      <Filter>Gameplay</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -94,6 +97,9 @@
       <Filter>Gameplay</Filter>
     </ClInclude>
     <ClInclude Include="Aries.hpp">
+      <Filter>Gameplay</Filter>
+    </ClInclude>
+    <ClInclude Include="Capricorn.hpp">
       <Filter>Gameplay</Filter>
     </ClInclude>
   </ItemGroup>

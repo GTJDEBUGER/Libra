@@ -93,8 +93,8 @@ void Player::Render() const {
 	{
 		m_worldMesh[i] = m_localMesh[i];
 	}
-	TransformPartialVertexArrayXY3D(0, m_vertexNum / 2, m_worldMesh, 10.f, m_orientationDegrees, m_position); 
-	TransformPartialVertexArrayXY3D(m_vertexNum / 2, m_vertexNum, m_worldMesh, 10.f, m_orientationDegrees + m_turretOrientation, m_position);
+	TransformPartialVertexArrayXY3D(0, m_vertexNum / 2, m_worldMesh, m_scale, m_orientationDegrees, m_position); 
+	TransformPartialVertexArrayXY3D(m_vertexNum / 2, m_vertexNum, m_worldMesh, m_scale, m_orientationDegrees + m_turretOrientation, m_position);
 
 	Texture* playerBodyTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/PlayerTankBase.png");
 	std::vector<Vertex> playerVerts;

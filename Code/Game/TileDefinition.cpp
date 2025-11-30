@@ -9,12 +9,13 @@
 std::map<std::string, TileDefinition> TileDefinition::s_definitions;
 
 //-----------------------------------------------------------------------------------------------
-TileDefinition::TileDefinition(std::string name, AABB2 spriteUV, Rgba8 tintColor, bool isSolid, bool isWater)
+TileDefinition::TileDefinition(std::string name, AABB2 spriteUV, Rgba8 tintColor, bool isSolid, bool isWater, Rgba8 lookUpColor)
 	: m_name(name)
 	, m_spriteUV(spriteUV)
 	, m_tintColor(tintColor)
 	, m_isSolid(isSolid) 
-	, m_isWater(isWater){
+	, m_isWater(isWater)
+	, m_lookUpColor(lookUpColor){
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -34,7 +35,8 @@ void TileDefinition::InitializeTileDefs() {
 			m_tileSpriteSheet.GetSpriteUVs(tileSpriteIndex),
 			ParseXmlAttribute(*i, "tint", Rgba8(255, 0, 255)),
 			ParseXmlAttribute(*i, "isSolid", false),
-			ParseXmlAttribute(*i, "isWater", false)
+			ParseXmlAttribute(*i, "isWater", false),
+			ParseXmlAttribute(*i, "lookUpColor", Rgba8(0,0,0))
 		);
 	}
 }
