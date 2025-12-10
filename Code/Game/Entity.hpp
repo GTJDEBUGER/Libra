@@ -21,6 +21,8 @@ enum EntityType {
 	ENTITY_TYPE_GOOD_BOLT,
 	ENTITY_TYPE_EVIL_BOLT,
 	ENTITY_TYPE_EVIL_MISSILE,
+	ENTITY_TYPE_GOOD_FIRE,
+	ENTITY_TYPE_NEUTUAL_EXPLOSION,
 	ENTITY_TYPE_NUM
 };
 
@@ -66,6 +68,7 @@ public:
 	bool                  m_isHitByBullets                               = false;
 
 	int                   m_health                                       = 1;
+	int                   m_maxHealth                                    = 1;
 	bool                  m_isDead                                       = false;
 	bool                  m_isGarbage                                    = false;
 	bool                  m_isDisable                                    = false;

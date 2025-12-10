@@ -14,8 +14,6 @@
 	
 	screenSizeX="1600.f"
 	screenSizeY="800.f"
-	screenCenterX="800.f"
-	screenCentreY="400.f"
 	
 	cameraShakeMaxAmplitude="10.f"
 	cameraShakeDecaySpeed="5.f"
@@ -26,6 +24,8 @@
 	playerMaxTurnSpeed="180.f"
 	playerTurrentMaxTurnSpeed="360.f"
 	playerShootInterval="0.1f"
+	playerFireInterval="0.025"
+	playerFireLifeTime="1.f"
 	playerShootOffset="0.25f"
 	
 	scorpioCosmeticRadius="4.5f"
@@ -77,6 +77,13 @@
 	missilePhysicsRadius="0.75f"
 	missileGoodSpeed="50.f"
 	missileEvilSpeed="50.f"
+	
+	fireCosmeticRadius="3.f"
+	firePhysicsRadius="1.f"
+	fireGoodSpeed="35.f"
+	fireEvilSpeed="35.f"
+	fireSpread = "15.f"
+	fireRandomAngularSpeedRange ="360.f"
 	
 	tileSize="10.f"
 	tileRaycastStep="0.01f"

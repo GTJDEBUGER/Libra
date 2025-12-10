@@ -21,7 +21,9 @@ Player::Player(Vec2 startPos, float startOrientation, Map* map) : Entity(startPo
 	m_isPushedByWalls = true;
 	m_isHitByBullets = true;
 	m_health = 10;
+	m_maxHealth = m_health;
 	m_shootInterval = g_gameConfigBlackboard.GetValue("playerShootInterval", 0.f);
+	m_fireInterval = g_gameConfigBlackboard.GetValue("playerFireInterval", 0.f);
 
 	//-------------------------------------------------------------------------------------------
 	m_localMesh = new Vertex[m_vertexNum];
@@ -80,6 +82,32 @@ void Player::Update(float deltaSeconds) {
 				shootPos,
 				m_orientationDegrees + m_turretOrientation
 			);
+
+			m_map->SpawnNewEntity(
+				ENTITY_TYPE_NEUTUAL_EXPLOSION,
+				shootPos,
+				m_map->m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f),
+				nullptr,
+				0.25f,
+				1.5f
+			);
+		}
+	}
+
+	if (m_isFire) {
+		m_fireTimer += deltaSeconds;
+		if (m_fireTimer >= m_fireInterval) {
+			m_fireTimer = 0.f;
+
+			SoundID fireAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/PlayerShootNormal.ogg");
+			g_engine->m_audio->StartSound(fireAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(1.0f, 1.1f));
+
+			Vec2 firePos = m_position + Vec2::MakeFromPolarDegrees(m_orientationDegrees + m_turretOrientation) * (m_physicsRadius + g_gameConfigBlackboard.GetValue("playerShootOffset", 0.f));
+			g_app->m_game->m_curMap->SpawnNewEntity(
+				ENTITY_TYPE_GOOD_FIRE,
+				firePos,
+				m_orientationDegrees + m_turretOrientation
+			);
 		}
 	}
 }
@@ -120,6 +148,15 @@ void Player::Render() const {
 
 //-----------------------------------------------------------------------------------------------
 void Player::Die() {
+	m_map->SpawnNewEntity(
+		ENTITY_TYPE_NEUTUAL_EXPLOSION, 
+		m_position, 
+		m_map->m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f), 
+		nullptr,
+		1.f,
+		15.f
+	);
+
 	m_gameOverTimer = 0.f;
 }
 

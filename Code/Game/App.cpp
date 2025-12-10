@@ -10,6 +10,7 @@
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/Time.hpp"
 #include "Engine//Renderer/Camera.hpp"
+#include "Engine/Core/DevConsole.hpp"
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Input/InputSystem.hpp"
 #include "Engine/Math/MathUtils.hpp"
@@ -17,10 +18,34 @@
 #include "Engine/Core/XmlUtils.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/NamedStrings.hpp"
+#include "Engine/Core/EventSystem.hpp"
+#include "Engine/Renderer/SpriteAnimDefinition.hpp"
 #include "ThirdParty/TinyXML2/tinyxml2.h"
 
 App* g_app = nullptr;
 BitmapFont* g_defaultFont = nullptr;
+
+//-----------------------------------------------------------------------------------------------
+bool TestCallback([[maybe_unused]] EventArgs& args) {
+	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "This is a test callback function");
+	return false;
+}
+
+bool SubscribeEvent([[maybe_unused]] EventArgs& args ) {
+	std::string eventName = args.GetValue("eventName", "defaultEvent");
+	g_engine->m_eventSystem->SubscribeEventCallbackFunction(eventName.data(), TestCallback);
+
+	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG,Stringf("Subscribe \"TestCallbak\" to %s", eventName.data()));
+	return false;
+}
+
+bool UnsubscribeEvent([[maybe_unused]] EventArgs& args) {
+	std::string eventName = args.GetValue("eventName", "defaultEvent");
+	g_engine->m_eventSystem->UnsubscribeEventCallbackFunction(eventName.data(), TestCallback);
+
+	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, Stringf("Unsubscribe \"TestCallbak\" from %s", eventName.data()));
+	return false;
+}
 
 //-----------------------------------------------------------------------------------------------
 App::App()
@@ -36,6 +61,8 @@ App::App()
 	config.m_windowConfig.m_windowTitle = g_gameConfigBlackboard.GetValue("windowName", "FAILED_PARSE_GAMECONFIG");
 	new Engine(config);
 
+	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "Engine construct successfully");
+
 	TileDefinition::InitializeTileDefs();
 	MapConfig::InitializeMapConfigs();
 
@@ -43,15 +70,30 @@ App::App()
 
 	m_game = new Game();
 
+	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "Map construct successfully");
+
 	m_lastFrameTime = static_cast<float>(GetCurrentTimeSeconds());
 
 	LoadAudioResources();
 	LoadTextureResources();
+	SetupSpriteAnimations();
+
+	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "Assets load successfully");
+
+	g_engine->m_eventSystem->SubscribeEventCallbackFunction("subscribe", SubscribeEvent);
+	g_engine->m_eventSystem->SubscribeEventCallbackFunction("unsubscribe", UnsubscribeEvent);
+
+	g_engine->m_eventSystem->SubscribeEventCallbackFunction("quit", App::QuitApp);
 }
 
 //-----------------------------------------------------------------------------------------------
 App::~App()
 {
+	delete m_explosionAnimDef;
+	m_explosionAnimDef = nullptr;
+	delete m_explosionSpriteSheet;
+	m_explosionSpriteSheet = nullptr;
+
 	delete m_game;
 	m_game = nullptr;
 	delete g_engine;
@@ -70,16 +112,17 @@ void App::RunMainLoop() {
 void App::RunFrame()
 {
 	//-------------------------------------------------------------------------------------------
-	g_engine->BeginFrame();		
-		HandlePlayerInput();
-
-		if (m_isShutdown) {
-			m_isShutdown = false;
+	g_engine->BeginFrame();	
+		if (m_isReboot) {
+			Reboot();
+			m_isReboot = false;
 			return;
 		}
-
-		Update();
-		Render();
+		if (m_game != nullptr) {
+			HandlePlayerInput();
+			Update();
+			Render();
+		}
 	g_engine->EndFrame();
 
 }
@@ -111,6 +154,10 @@ void App::Update() {
 	}
 
 	//-------------------------------------------------------------------------------------------
+	m_discoverSoundCooldown -= deltaSeconds * m_timeScale;
+	if (m_discoverSoundCooldown < 0) {
+		m_discoverSoundCooldown = 0.f;
+	}
 	m_game->Update(deltaSeconds * m_timeScale);
 
 	//-------------------------------------------------------------------------------------------
@@ -120,6 +167,17 @@ void App::Update() {
 //-----------------------------------------------------------------------------------------------
 void App::Render() {
 	m_game->Render();
+
+	//-------------------------------------------------------------------------------------------
+	g_engine->m_renderer->BeginCamera(*m_game->m_screenCamera);
+	g_engine->m_devConsole->Render(
+		AABB2(
+			Vec2(0.f, 0.f),
+			Vec2(m_game->m_screenSizeX, m_game->m_screenSizeY)
+		),
+		*g_defaultFont
+	);
+	g_engine->m_renderer->EndCamera(*m_game->m_screenCamera);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -128,10 +186,16 @@ bool App::IsQuitting() {
 }
 
 //-----------------------------------------------------------------------------------------------
-void App::Shutdown()
+void App::Reboot()
 {
-	delete g_app;
-	g_app = new App();
+	delete m_game;
+	m_game = new Game();
+}
+
+//-----------------------------------------------------------------------------------------------
+bool App::QuitApp([[maybe_unused]] EventArgs& args) {
+	g_app->m_isQuitting = true;
+	return true;
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -140,6 +204,51 @@ void App::HandlePlayerInput(){
 	//Keyboard input
 	//-------------------------------------------------------------------------------------------
 	//Debug Game
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F5)) {
+		SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+		g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
+		g_engine->m_devConsole->ToggleMode(DevConsoleMode::OPEN_FULL);
+	}
+
+	if (g_engine->m_devConsole->GetMode() == DevConsoleMode::OPEN_FULL) {
+		if (g_engine->m_input->WasKeyJustPressed('I')) {
+			g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "Start input command...");
+			g_engine->m_devConsole->ResetInputBuffer();
+			g_engine->m_devConsole->SetMode(DevConsoleMode::OPEN_FULL_INPUT);
+		}
+	}
+	else if (g_engine->m_devConsole->GetMode() == DevConsoleMode::OPEN_FULL_INPUT) {
+		for (int i = 'A'; i < 'Z'; i++) {
+			if (g_engine->m_input->WasKeyJustPressed((unsigned char)i)) {
+				if (g_engine->m_input->IsKeyDown(KEYCODE_SHIFT))
+					g_engine->m_devConsole->InputToBuffer(static_cast<unsigned char>(i));
+				else
+					g_engine->m_devConsole->InputToBuffer(static_cast<unsigned char>(i + 32));
+			}
+		}
+		for(int i = '0'; i <= '9'; i++) {
+			if (g_engine->m_input->WasKeyJustPressed((unsigned char)i)) {
+				g_engine->m_devConsole->InputToBuffer(static_cast<unsigned char>(i));
+			}
+		}
+		if (g_engine->m_input->WasKeyJustPressed('=')) {
+			g_engine->m_devConsole->InputToBuffer('=');
+		}
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_SPACE)) {
+			g_engine->m_devConsole->InputToBuffer(KEYCODE_SPACE);
+		}
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_BACKSPACEE)) {
+			g_engine->m_devConsole->RemoveFromInputBuffer();
+		}
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ENTER)) {
+			g_engine->m_devConsole->ExcuteInputBuffer();
+			g_engine->m_devConsole->SetMode(DevConsoleMode::OPEN_FULL);
+		}
+	}
+
+	if (g_engine->m_devConsole->GetMode() == DevConsoleMode::OPEN_FULL_INPUT) return;
+
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1)) {
 		SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
 		g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
@@ -176,10 +285,12 @@ void App::HandlePlayerInput(){
 			}
 		}
 	}
-	
+
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F6)) {
 		if (m_isDrawDebugInfo) {
 			bool checkFlag = true;
+			SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
+			g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
 			do {
 				m_heatMapDrawIndex++;
 				m_heatMapDrawIndex %= m_game->m_curMap->m_entityListsByFaction[ENTITY_FACTION_EVIL].size() + 1;
@@ -193,9 +304,12 @@ void App::HandlePlayerInput(){
 		}
 	}
 
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F7)) {
+		g_engine->m_eventSystem->FireEvent("Test");
+	}
+
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8)) {
-		Shutdown();
-		m_isShutdown = true;
+		m_isReboot = true;
 		return;
 	}
 
@@ -269,11 +383,12 @@ void App::HandlePlayerInput(){
 		m_isSpeedUp = false;
 	}
 
-	if (m_game->m_curMap != nullptr && m_game->m_curMap->m_player->m_canOperate) {
+	if (m_game!=nullptr && m_game->m_curMap != nullptr && (m_game->m_curMap->m_player->m_canOperate || m_game->GetCurGameState() != GAME_PLAYING_MODE) ) {
 		//Control Game
 		//-------------------------------------------------------------------------------------------
 		bool isKeyboardMove = false;
 		bool isKeyboardShoot = false;
+		bool isKeyboardFire = false;
 		bool isKeyboardAim = false;
 
 		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC)) {
@@ -391,6 +506,21 @@ void App::HandlePlayerInput(){
 			}
 		}
 
+		if (g_engine->m_input->IsKeyDown('F')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+				isKeyboardFire = true;
+				if (!m_game->m_curMap->m_player->m_isFire) {
+					m_game->m_curMap->m_player->m_fireTimer = g_gameConfigBlackboard.GetValue("playerFireInterval", 0.f);
+				}
+				m_game->m_curMap->m_player->m_isFire = true;
+			}
+		}
+		if (g_engine->m_input->WasKeyJustReleased('F')) {
+			if (m_game->GetCurGameState() == GAME_PLAYING_MODE || m_game->GetCurGameState() == GAME_GAMEOVER_MODE) {
+				m_game->m_curMap->m_player->m_isFire = false;
+			}
+		}
+
 		//-------------------------------------------------------------------------------------------
 		if (g_engine->m_input->WasKeyJustPressed('N')) {
 			if (m_game->m_curMap->m_player->m_isDisable && (m_game->GetCurGameState() == GAME_GAMEOVER_MODE || m_game->GetCurGameState() == GAME_PLAYING_MODE)) {
@@ -504,6 +634,20 @@ void App::HandlePlayerInput(){
 					m_game->m_curMap->m_player->m_isShooting = false;
 				}
 			}
+
+			if (g_engine->m_input->GetController(0).GetLeftTrigger() > 0.5f) {
+				if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+					if (!m_game->m_curMap->m_player->m_isFire) {
+						m_game->m_curMap->m_player->m_fireTimer = g_gameConfigBlackboard.GetValue("playerFireInterval", 0.f);
+					}
+					m_game->m_curMap->m_player->m_isFire = true;
+				}
+			}
+			else if (g_engine->m_input->GetController(0).GetLeftTrigger() < 0.5f && !isKeyboardFire) {
+				if (m_game->GetCurGameState() == GAME_PLAYING_MODE) {
+					m_game->m_curMap->m_player->m_isFire = false;
+				}
+			}
 		}
 	}
 }
@@ -517,6 +661,7 @@ void App::LoadAudioResources() {
 	g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDied.wav");
 	g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyHit.wav");
 	g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyShoot.wav");
+	g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDiscover.mp3");
 	g_engine->m_audio->CreateOrGetSound("Data/Audio/Pause.mp3");
 	g_engine->m_audio->CreateOrGetSound("Data/Audio/PlayerHit.wav");
 	g_engine->m_audio->CreateOrGetSound("Data/Audio/PlayerShootNormal.ogg");
@@ -543,4 +688,11 @@ void App::LoadTextureResources() {
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/VictoryScreen.jpg");
 	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/YouDiedScreen.png");
+	g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Explosion_5x5.png");
+}
+
+//-----------------------------------------------------------------------------------------------
+void App::SetupSpriteAnimations() {
+	m_explosionSpriteSheet = new SpriteSheet(*(g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Explosion_5x5.png")), IntVec2(5,5));
+	m_explosionAnimDef = new SpriteAnimDefinition(*m_explosionSpriteSheet, 0, 23, 23, SpriteAnimPlaybackType::LOOP);
 }

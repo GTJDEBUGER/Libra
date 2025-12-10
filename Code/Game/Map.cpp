@@ -9,6 +9,7 @@
 #include "Game/Leo.hpp"
 #include "Game/Aries.hpp"
 #include "Game/Capricorn.hpp"
+#include "Game/Explosions.hpp"
 #include "Engine/Renderer/Camera.hpp"
 #include "Engine/Renderer/SpriteSheet.hpp"
 #include "Engine/Renderer/SpriteDefinition.hpp"
@@ -34,6 +35,7 @@ MapConfig::MapConfig(
 	Vec2        birthPos,
 	Vec2        endPos,
 	IntVec2     dimentions,
+	float       mapTileSize,
 	std::string boundaryTile,
 	std::string groundTile,
 	std::string groundSecondTile,
@@ -49,7 +51,7 @@ MapConfig::MapConfig(
 	int         scorpioNum,
 	int         capricornNum
 ) :name(name),mapImageName(mapImageName), mapImageOffset(mapImageOffset), initialPlayer(initialPlayer), 
-birthPos(birthPos), endPos(endPos), dimentions(dimentions), boundaryTile(boundaryTile), 
+birthPos(birthPos), endPos(endPos), dimentions(dimentions), mapTileSize(mapTileSize), boundaryTile(boundaryTile),
 groundTile(groundTile), groundSecondTile(groundSecondTile), groundSecondTileRate(groundSecondTileRate), 
 wormTile1(wormTile1), wormTile1Num(wormTile1Num), wormTile1Length(wormTile1Length),
 wormTile2(wormTile2), wormTile2Num(wormTile2Num), wormTile2Length(wormTile2Length),
@@ -75,6 +77,7 @@ void MapConfig::InitializeMapConfigs(){
 			ParseXmlAttribute(*i, "birthPosition", Vec2(15.f, 15.f)),
 			ParseXmlAttribute(*i, "endPosition", Vec2(285.f, 285.f)),
 			ParseXmlAttribute(*i, "dimentions", IntVec2(30, 30)),
+			ParseXmlAttribute(*i, "mapTileSize", 10.f),
 			ParseXmlAttribute(*i, "boundaryTile", "forestWall"),
 			ParseXmlAttribute(*i, "groundTile", "grassGround"),
 			ParseXmlAttribute(*i, "groundSecondTile", "undefineTile"),
@@ -100,7 +103,7 @@ Map::Map(Game* game, MapConfig* config) : m_game(game), m_config(config) {
 		m_player = dynamic_cast<Player*>(SpawnNewEntity(ENTITY_TYPE_GOOD_PLAYER, m_config->birthPos, 0.f));
 	}
 	m_toEndDistance = new TileHeatMap(m_config->dimentions);
-	
+	m_tileSize = m_config->mapTileSize;
 	SetMap();
 }
 
@@ -115,10 +118,10 @@ Map::~Map() {
 //-----------------------------------------------------------------------------------------------
 void Map::Update(float deltaSeconds) {
 	m_game->m_worldCamera->SetOrthoView(
-		m_player->m_position - Vec2(m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f * m_game->m_viewRatio,
-			m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f),
-		m_player->m_position + Vec2(m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f * m_game->m_viewRatio,
-			m_game->m_numTilesInViewVertically * m_game->m_tileSize * 0.5f)
+		m_player->m_position - Vec2(m_game->m_numTilesInViewVertically * m_tileSize * 0.5f * m_game->m_viewRatio,
+			m_game->m_numTilesInViewVertically * m_tileSize * 0.5f),
+		m_player->m_position + Vec2(m_game->m_numTilesInViewVertically * m_tileSize * 0.5f * m_game->m_viewRatio,
+			m_game->m_numTilesInViewVertically * m_tileSize * 0.5f)
 	);
 	for (int i = 0; i < m_allEntities.size(); i++) {
 		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
@@ -159,6 +162,9 @@ void Map::Render() const {
 		if (m_allEntities[i] != nullptr && !m_allEntities[i]->m_isGarbage)
 			m_allEntities[i]->Render();
 	}
+
+	//-------------------------------------------------------------------------------------------
+	RenderHealthBar();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -169,6 +175,47 @@ void Map::RenderDebugInfo() const {
 	}
 	DrawCircle(m_config->endPos, 5.f, Rgba8(0, 0, 255, 255), 0.2f);
 	DrawLine(m_player->m_position, m_config->endPos, Rgba8(0, 0, 255, 255), 0.2f);
+}
+
+//-----------------------------------------------------------------------------------------------
+void Map::RenderHealthBar() const {
+	std::vector<Vertex> vertsForRender;
+	for (int i = 0; i < m_allEntities.size(); i++) {
+		if(m_allEntities[i]==nullptr || 
+		    m_allEntities[i]->m_type ==ENTITY_TYPE_EVIL_BULLET || 
+			m_allEntities[i]->m_type == ENTITY_TYPE_EVIL_BOLT || 
+			m_allEntities[i]->m_type == ENTITY_TYPE_EVIL_MISSILE ||
+			m_allEntities[i]->m_type == ENTITY_TYPE_GOOD_BULLET ||
+		    m_allEntities[i]->m_type == ENTITY_TYPE_GOOD_BOLT ||
+			m_allEntities[i]->m_type == ENTITY_TYPE_GOOD_FIRE ||
+			m_allEntities[i]->m_type == ENTITY_TYPE_NEUTUAL_EXPLOSION ||
+			m_allEntities[i]->m_isDisable
+		) continue;
+
+		AddVertexsForAABB2D(
+			vertsForRender,
+			AABB2(
+				m_allEntities[i]->m_position.x + m_entityHealthBarOffset.x - m_entityHealthBarDimensions.x * 0.5f,
+				m_allEntities[i]->m_position.y + m_entityHealthBarOffset.y - m_entityHealthBarDimensions.y * 0.5f,
+				m_allEntities[i]->m_position.x + m_entityHealthBarOffset.x + m_entityHealthBarDimensions.x * 0.5f,
+				m_allEntities[i]->m_position.y + m_entityHealthBarOffset.y + m_entityHealthBarDimensions.y * 0.5f
+			),
+			m_entityHealthBarBackColor
+		);
+		AddVertexsForAABB2D(
+			vertsForRender,
+			AABB2(
+				m_allEntities[i]->m_position.x + m_entityHealthBarOffset.x - m_entityHealthBarDimensions.x * 0.5f,
+				m_allEntities[i]->m_position.y + m_entityHealthBarOffset.y - m_entityHealthBarDimensions.y * 0.5f,
+				m_allEntities[i]->m_position.x + m_entityHealthBarOffset.x - m_entityHealthBarDimensions.x * 0.5f + 
+					m_entityHealthBarDimensions.x * (static_cast<float>(m_allEntities[i]->m_health) / static_cast<float>(m_allEntities[i]->m_maxHealth)),
+				m_allEntities[i]->m_position.y + m_entityHealthBarOffset.y + m_entityHealthBarDimensions.y * 0.5f
+			),
+			m_entityHealthBarFrontColor
+		);
+	}
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray(static_cast<int>(vertsForRender.size()), vertsForRender.data());
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -191,7 +238,7 @@ Tile* Map::GetTileAt(IntVec2 tileCoords) {
 
 //-----------------------------------------------------------------------------------------------
 Tile* Map::GetTileAtWorldPos(Vec2 worldPos) {
-	IntVec2 tileCoords = IntVec2(static_cast<int>(worldPos.x / m_game->m_tileSize), static_cast<int>(worldPos.y / m_game->m_tileSize));
+	IntVec2 tileCoords = IntVec2(static_cast<int>(worldPos.x / m_tileSize), static_cast<int>(worldPos.y / m_tileSize));
 	return GetTileAt(tileCoords);
 }
 
@@ -207,7 +254,7 @@ IntVec2 Map::GetRandomNoneSolidPos(bool treatWaterAsSolid) {
 		if (tile != nullptr && 
 			!IsTileSolid(randomTileCoords, treatWaterAsSolid) && 
 			!IsPointInBirthOrEndRegion(tile->GetCenterWorldPosition()) &&
-			!IsPointInScorpio(randomTileCoords.GetVec2())) {
+			!IsPointInScorpio((randomTileCoords.GetVec2() + Vec2(0.5f,0.5f)) *  m_tileSize)) {
 			return randomTileCoords;
 		}
 	}
@@ -224,7 +271,7 @@ void Map::SetMap() {
 					if (column == 0 || row == 0 || column == m_config->dimentions.y - 1 || row == m_config->dimentions.x - 1) {
 						m_tiles.push_back(
 							Tile(
-								IntVec2(static_cast<int>(row * m_game->m_tileSize), static_cast<int>(column * m_game->m_tileSize)),
+								IntVec2(static_cast<int>(row * m_tileSize), static_cast<int>(column * m_tileSize)),
 								&TileDefinition::s_definitions[m_config->boundaryTile]
 							)
 						);
@@ -233,7 +280,7 @@ void Map::SetMap() {
 						if (m_config->groundSecondTile != "undefineTile" && m_randomNumberGenerator->RollRandomFloatZeroToOne() < m_config->groundSecondTileRate) {
 							m_tiles.push_back(
 								Tile(
-									IntVec2(static_cast<int>(row * m_game->m_tileSize), static_cast<int>(column * m_game->m_tileSize)),
+									IntVec2(static_cast<int>(row * m_tileSize), static_cast<int>(column * m_tileSize)),
 									&TileDefinition::s_definitions[m_config->groundSecondTile]
 								)
 							);
@@ -241,7 +288,7 @@ void Map::SetMap() {
 						else {
 							m_tiles.push_back(
 								Tile(
-									IntVec2(static_cast<int>(row * m_game->m_tileSize), static_cast<int>(column * m_game->m_tileSize)),
+									IntVec2(static_cast<int>(row * m_tileSize), static_cast<int>(column * m_tileSize)),
 									&TileDefinition::s_definitions[m_config->groundTile]
 								)
 							);
@@ -370,8 +417,8 @@ void Map::SetMap() {
 			ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(5, 6), &TileDefinition::s_definitions["ceramicGround"]);
 			ResetTileAt(m_config->dimentions - IntVec2(1, 1) - IntVec2(6, 6), &TileDefinition::s_definitions["ceramicGround"]);
 
-			PopulateDijkstraMap(*m_toEndDistance, (m_config->birthPos / m_game->m_tileSize).GetIntVec2(), 999.f);
-		} while (m_toEndDistance->GetValueAt((m_config->endPos / m_game->m_tileSize).GetIntVec2()) == 999.f);
+			PopulateDijkstraMap(*m_toEndDistance, (m_config->birthPos / m_tileSize).GetIntVec2(), 999.f);
+		} while (m_toEndDistance->GetValueAt((m_config->endPos / m_tileSize).GetIntVec2()) == 999.f);
 
 		for (int colume = 1; colume < m_toEndDistance->m_dimentions.y - 1; colume++) {
 			for (int row = 1; row < m_toEndDistance->m_dimentions.x - 1; row++) {
@@ -423,7 +470,7 @@ void Map::SetMap() {
 				GUARANTEE_OR_DIE(lookUpTileDef!=nullptr, Stringf("Look up color (%d,%d,%d) not exist in tile definitions", texelColor.r,texelColor.g,texelColor.b));
 				m_tiles.push_back(
 					Tile(
-						IntVec2(static_cast<int>(row* m_game->m_tileSize), static_cast<int>(column* m_game->m_tileSize)),
+						IntVec2(static_cast<int>(row* m_tileSize), static_cast<int>(column* m_tileSize)),
 						lookUpTileDef
 					)
 				);
@@ -487,7 +534,7 @@ void Map::SetMap() {
 		}
 	}
 }//-----------------------------------------------------------------------------------------------
-Entity* Map::SpawnNewEntity(EntityType type, Vec2 const& position, float orientation, Entity* trackTarget) {
+Entity* Map::SpawnNewEntity(EntityType type, Vec2 const& position, float orientation, Entity* trackTarget, float duration, float scale) {
 	Entity* newEntity = nullptr;
 	switch (type)
 	{
@@ -520,6 +567,12 @@ Entity* Map::SpawnNewEntity(EntityType type, Vec2 const& position, float orienta
 		break;
 	case ENTITY_TYPE_EVIL_MISSILE:
 		newEntity = new Bullet(position, orientation, this, ENTITY_TYPE_EVIL_MISSILE, trackTarget);
+		break;
+	case ENTITY_TYPE_GOOD_FIRE:
+		newEntity = new Bullet(position, orientation, this, ENTITY_TYPE_GOOD_FIRE, trackTarget);
+		break;
+	case ENTITY_TYPE_NEUTUAL_EXPLOSION:
+		newEntity = new Explosions(position, orientation, this, duration, scale);
 		break;
 	default:
 		break;
@@ -592,7 +645,7 @@ void Map::RemoveEntityFromMap(Entity& entity) {
 
 //-----------------------------------------------------------------------------------------------
 bool Map::IsPointInSolidTile(Vec2 point) {
-	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / m_game->m_tileSize), RoundDownToInt(point.y / m_game->m_tileSize));
+	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / m_tileSize), RoundDownToInt(point.y / m_tileSize));
 	Tile* tile = GetTileAt(tileCoords);
 	if (tile == nullptr)
 		return false;
@@ -678,7 +731,7 @@ bool Map::PushPointOutOfReflectShield(Vec2& point) {
 
 //-----------------------------------------------------------------------------------------------
 bool Map::IsPointInBirthOrEndRegion(Vec2 point) {
-	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / m_game->m_tileSize), RoundDownToInt(point.y / m_game->m_tileSize));
+	IntVec2 tileCoords = IntVec2(RoundDownToInt(point.x / m_tileSize), RoundDownToInt(point.y / m_tileSize));
 	if ((tileCoords.x >= 1 && tileCoords.x <= 5 && tileCoords.y >= 1 && tileCoords.y <= 5) ||
 		(tileCoords.x >= m_config->dimentions.x - 7 && tileCoords.x <= m_config->dimentions.x - 2 &&
 			tileCoords.y >= m_config->dimentions.y - 7 && tileCoords.y <= m_config->dimentions.y - 2)) {
@@ -698,14 +751,14 @@ bool Map::IsTileSolid(IntVec2 tileCoords, bool isWaterSolid) {
 }
 
 //-----------------------------------------------------------------------------------------------
-RaycastResult2D Map::RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist) {
+RaycastResult2D Map::RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist, bool treatWaterAsSolid, bool treatScorpioAsSolid) {
 	RaycastResult2D result;
 	result.m_rayStartPos = startPos;
 	result.m_rayFwdNormal = forwardNormal;
 	result.m_rayMaxLength = maxDist;
 
-	IntVec2 curTile = (startPos / m_game->m_tileSize).GetIntVec2();
-	if (IsTileSolid(curTile, false)) {
+	IntVec2 curTile = (startPos / m_tileSize).GetIntVec2();
+	if (IsTileSolid(curTile, treatWaterAsSolid)) {
 		result.m_didImpact = true;
 		result.m_impactDist = 0.f;
 		result.m_impactIntPos = curTile;
@@ -717,11 +770,11 @@ RaycastResult2D Map::RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float max
 	int stepX = (forwardNormal.x > 0) ? 1 : -1;
 	int stepY = (forwardNormal.y > 0) ? 1 : -1;
 
-	float tDeltaX = (forwardNormal.x != 0.f) ? abs(m_game->m_tileSize / forwardNormal.x) : FLT_MAX;
-	float tDeltaY = (forwardNormal.y != 0.f) ? abs(m_game->m_tileSize / forwardNormal.y) : FLT_MAX;
+	float tDeltaX = (forwardNormal.x != 0.f) ? abs(m_tileSize / forwardNormal.x) : FLT_MAX;
+	float tDeltaY = (forwardNormal.y != 0.f) ? abs(m_tileSize / forwardNormal.y) : FLT_MAX;
 
-	float nextBoundaryX = (curTile.x + (stepX > 0 ? 1.f : 0.f))*m_game->m_tileSize;
-	float nextBoundaryY = (curTile.y + (stepY > 0 ? 1.f : 0.f))*m_game->m_tileSize;
+	float nextBoundaryX = (curTile.x + (stepX > 0 ? 1.f : 0.f))*m_tileSize;
+	float nextBoundaryY = (curTile.y + (stepY > 0 ? 1.f : 0.f))*m_tileSize;
 
 	float tMaxX = (forwardNormal.x != 0.f) ? (nextBoundaryX - startPos.x) / forwardNormal.x : FLT_MAX;
 	float tMaxY = (forwardNormal.y != 0.f) ? (nextBoundaryY - startPos.y) / forwardNormal.y : FLT_MAX;
@@ -730,7 +783,7 @@ RaycastResult2D Map::RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float max
 		if (tMaxX < tMaxY) {
 			if (tMaxX > maxDist) break;
 			curTile.x += stepX;
-			if (IsTileSolid(curTile, false)) {
+			if (IsTileSolid(curTile, treatWaterAsSolid)) {
 				result.m_didImpact = true;
 				result.m_impactDist = tMaxX;
 				result.m_impactPos = startPos + forwardNormal * tMaxX;
@@ -738,17 +791,36 @@ RaycastResult2D Map::RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float max
 				result.m_impactNormal = (stepX > 0) ? Vec2(-1, 0) : Vec2(1, 0);
 				return result;
 			}
+
+			if (treatScorpioAsSolid && IsPointInScorpio((curTile.GetVec2()+Vec2(0.5f,0.5f))*m_tileSize)) {
+				result.m_didImpact = true;
+				result.m_impactDist = tMaxX;
+				result.m_impactPos = startPos + forwardNormal * tMaxX;
+				result.m_impactIntPos = curTile;
+				result.m_impactNormal = (stepX > 0) ? Vec2(-1, 0) : Vec2(1, 0);
+				return result;
+			}
+
 			tMaxX += tDeltaX;
 		}
 		else {
 			if (tMaxY > maxDist) break;
 			curTile.y += stepY;
-			if (IsTileSolid(curTile, false)) {
+			if (IsTileSolid(curTile, treatWaterAsSolid)) {
 				result.m_didImpact = true;
 				result.m_impactDist = tMaxY;
 				result.m_impactPos = startPos + forwardNormal * tMaxY;
 				result.m_impactIntPos = curTile;
 				result.m_impactNormal = (stepY > 0) ? Vec2(0, -1) : Vec2(0, 1);
+				return result;
+			}
+
+			if (treatScorpioAsSolid && IsPointInScorpio((curTile.GetVec2() + Vec2(0.5f, 0.5f)) * m_tileSize)) {
+				result.m_didImpact = true;
+				result.m_impactDist = tMaxY;
+				result.m_impactPos = startPos + forwardNormal * tMaxY;
+				result.m_impactIntPos = curTile;
+				result.m_impactNormal = (stepX > 0) ? Vec2(0, -1) : Vec2(0, 1);
 				return result;
 			}
 			tMaxY += tDeltaY;
@@ -771,18 +843,18 @@ result.m_rayFwdNormal = forwardNormal;
 result.m_rayMaxLength = maxDist;
 
 Vec2 currentPos = startPos;
-IntVec2 lastIntPos = IntVec2(RoundDownToInt(currentPos.x / m_game->m_tileSize), RoundDownToInt(currentPos.y / m_game->m_tileSize));
+IntVec2 lastIntPos = IntVec2(RoundDownToInt(currentPos.x / m_tileSize), RoundDownToInt(currentPos.y / m_tileSize));
 float travelDist = 0.f;
 while (travelDist < maxDist) {
 	if (IsPointInSolidTile(currentPos)) {
 		result.m_didImpact = true;
 		result.m_impactPos = currentPos;
-		result.m_impactIntPos = IntVec2(RoundDownToInt(currentPos.x / m_game->m_tileSize), RoundDownToInt(currentPos.y / m_game->m_tileSize));
+		result.m_impactIntPos = IntVec2(RoundDownToInt(currentPos.x / m_tileSize), RoundDownToInt(currentPos.y / m_tileSize));
 		result.m_impactDist = travelDist;
 		result.m_impactNormal = (lastIntPos - result.m_impactIntPos).GetVec2().GetNormalized();
 		return result;
 	}
-	lastIntPos = IntVec2(RoundDownToInt(currentPos.x / m_game->m_tileSize), RoundDownToInt(currentPos.y / m_game->m_tileSize));
+	lastIntPos = IntVec2(RoundDownToInt(currentPos.x / m_tileSize), RoundDownToInt(currentPos.y / m_tileSize));
 	currentPos += forwardNormal * m_game->m_tileRayCastStep;
 	travelDist += m_game->m_tileRayCastStep;
 }
@@ -819,7 +891,7 @@ void Map::PopulateDijkstraMap(TileHeatMap& out_dijkstraMap, IntVec2 startCoords,
 			if (out_dijkstraMap.GetValueAt(nextCoords) <= nextDepth) continue;
 			if (IsTileSolid(nextCoords, treatWaterAsSolid)) continue;
 			if (treatScorpioAsSolid &&
-				IsPointInScorpio((nextCoords.GetVec2() + Vec2(0.5f, 0.5f)) * m_game->m_tileSize)) continue;
+				IsPointInScorpio((nextCoords.GetVec2() + Vec2(0.5f, 0.5f)) * m_tileSize)) continue;
 
 			out_dijkstraMap.SetValueAt(nextCoords, nextDepth);
 			searchQueue.push_back(nextCoords);
@@ -900,8 +972,8 @@ void Map::CollideEntitiesVsWalls() {
 		if(m_allEntities[i]==m_player && m_player->m_isNoClip) continue;
 
 		if (m_allEntities[i]->m_isPushedByWalls) {
-			IntVec2 entityTileCoords = IntVec2(RoundDownToInt(m_allEntities[i]->m_position.x / m_game->m_tileSize), 
-												RoundDownToInt(m_allEntities[i]->m_position.y / m_game->m_tileSize));
+			IntVec2 entityTileCoords = IntVec2(RoundDownToInt(m_allEntities[i]->m_position.x / m_tileSize), 
+												RoundDownToInt(m_allEntities[i]->m_position.y / m_tileSize));
 			Tile* nearbyTile = GetTileAt(entityTileCoords + IntVec2(1, 0));
 			if (nearbyTile != nullptr) {
 				if (TileDefinition::s_definitions[nearbyTile->m_definition->m_name].m_isSolid 
@@ -1007,6 +1079,27 @@ void Map::CollideBulletsVsOthers() {
 		}
 	}
 
+	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_GOOD_FIRE].size(); i++) {
+		if (m_entityListsByType[ENTITY_TYPE_GOOD_FIRE][i] == nullptr) continue;
+		if (IsPointInReflectShield(m_entityListsByType[ENTITY_TYPE_GOOD_FIRE][i]->m_position) ||
+			m_entityListsByType[ENTITY_TYPE_GOOD_FIRE][i]->m_isGarbage) continue;
+
+		for (int j = 0; j < m_entityListsByFaction[ENTITY_FACTION_EVIL].size(); j++) {
+			if (m_entityListsByFaction[ENTITY_FACTION_EVIL][j] == nullptr) continue;
+
+			if (DoDiscsOverlap(
+				m_entityListsByType[ENTITY_TYPE_GOOD_FIRE][i]->m_position,
+				m_entityListsByType[ENTITY_TYPE_GOOD_FIRE][i]->m_physicsRadius,
+				m_entityListsByFaction[ENTITY_FACTION_EVIL][j]->m_position,
+				m_entityListsByFaction[ENTITY_FACTION_EVIL][j]->m_physicsRadius
+			)) {
+				m_entityListsByFaction[ENTITY_FACTION_EVIL][j]->GetDamage(1);
+				m_entityListsByType[ENTITY_TYPE_GOOD_FIRE][i]->m_isGarbage = true;
+				break;
+			}
+		}
+	}
+
 	for (int i = 0; i < m_entityListsByType[ENTITY_TYPE_EVIL_BULLET].size(); i++) {
 		if (m_entityListsByType[ENTITY_TYPE_EVIL_BULLET][i] == nullptr) continue;
 		if (m_entityListsByType[ENTITY_TYPE_EVIL_BULLET][i]->m_isGarbage) continue;
@@ -1098,7 +1191,7 @@ void Map::RenderHeatmap(TileHeatMap* heatMap) const {
 		vertsForHeatMapTile,
 		AABB2(
 			Vec2(0.f, 0.f),
-			Vec2(heatMap->m_dimentions.x * m_game->m_tileSize, heatMap->m_dimentions.y * m_game->m_tileSize)
+			Vec2(heatMap->m_dimentions.x * m_tileSize, heatMap->m_dimentions.y * m_tileSize)
 		),
 		FloatRange(0, static_cast<float>(sqrt(heatMap->m_dimentions.x * heatMap->m_dimentions.x +
 			heatMap->m_dimentions.y * heatMap->m_dimentions.y))),
@@ -1115,7 +1208,7 @@ void Map::RenderHeatmap(TileHeatMap* heatMap) const {
 		for (int j = 0; j < heatMap->m_dimentions.y; j++) {
 			g_defaultFont->AddVertsForText2D(
 				heatMapValue,
-				Vec2(i * m_game->m_tileSize, (j + 0.5f) * m_game->m_tileSize),
+				Vec2(i * m_tileSize, (j + 0.5f) * m_tileSize),
 				0.75f,
 				Stringf("%f", heatMap->GetValueAt(IntVec2(i, j)))
 			);

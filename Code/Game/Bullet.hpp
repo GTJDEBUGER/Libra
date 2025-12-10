@@ -17,6 +17,10 @@ class Bullet : public Entity{
 public:
 	static const int m_vertexNum    = 6;
 	float            m_bulletSpread;
+	float            m_fireSpread;
+	float            m_fireAngularSpeedRange;
 	float            m_speed        = 0.f;
+	float            m_runTime      = 0.f;
+	float            m_fireLifeTime  = 1.f;
 	Entity*          m_trackTarget  = nullptr;
 };

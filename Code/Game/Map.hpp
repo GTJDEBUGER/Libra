@@ -22,6 +22,7 @@ struct MapConfig
 	Vec2        birthPos = Vec2(15.f, 15.f);
 	Vec2        endPos = Vec2(495.f, 495.f);
 	IntVec2     dimentions = IntVec2(50, 50);
+	float       mapTileSize = 10.f;
 	std::string boundaryTile = "forestWall";
 	std::string groundTile = "grassGround";
 	std::string groundSecondTile = "undefineTile";
@@ -47,6 +48,7 @@ struct MapConfig
 		Vec2        birthPos,
 		Vec2        endPos,
 		IntVec2     dimentions,
+		float       mapTileSize,
 		std::string boundaryTile,
 		std::string groundTile,
 		std::string groundSecondTile,
@@ -74,12 +76,13 @@ public:
 	void						Update(float deltaSeconds);
 	void						Render() const;
 	void						RenderDebugInfo() const;
+	void                        RenderHealthBar() const;
 	void						ResetTileAt(IntVec2 tileCoords, TileDefinition* newDef);
 	Tile*						GetTileAt(IntVec2 tileCoords);
 	Tile*						GetTileAtWorldPos(Vec2 worldPos);
 	IntVec2                     GetRandomNoneSolidPos(bool treatWaterAsSolid=true);
 	void                        SetMap();
-	Entity*						SpawnNewEntity(EntityType type, Vec2 const& position, float orientation, Entity* trackTarget=nullptr);
+	Entity*						SpawnNewEntity(EntityType type, Vec2 const& position, float orientation, Entity* trackTarget=nullptr, float duration=0.f, float scale=1.f);
 	void						AddEntityToMap(Entity& entity);
 	void						RemoveEntityFromMap(Entity& entity);
 	bool						IsPointInSolidTile(Vec2 point);
@@ -89,7 +92,7 @@ public:
 	bool						PushPointOutOfReflectShield(Vec2& point);
 	bool						IsPointInBirthOrEndRegion(Vec2 point);
 	bool						IsTileSolid(IntVec2 tileCoords, bool isWaterSolid = true);
-	RaycastResult2D				RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist);
+	RaycastResult2D				RaycastVsTiles(Vec2 startPos, Vec2 forwardNormal, float maxDist, bool treatWaterAsSolid=false, bool treatScorpioAsSolid = false);
 	void                        PopulateDijkstraMap(TileHeatMap& out_dijkstraMap, IntVec2 startCoords, float maxCost, bool treatWaterAsSolid = true, bool treatScorpioAsSolid=false);
 	
 public:
@@ -102,6 +105,11 @@ public:
 	Player*                     m_player                 = nullptr;
 	Game*                       m_game                   = nullptr;
 	TileHeatMap*                m_toEndDistance          = nullptr;
+	float                       m_tileSize               = 1.f;
+	Vec2                        m_entityHealthBarDimensions = Vec2(8.0f, 1.f);
+	Vec2                        m_entityHealthBarOffset = Vec2(0.f, 5.f);
+	Rgba8                       m_entityHealthBarBackColor = Rgba8(50, 50, 50, 255);
+	Rgba8                       m_entityHealthBarFrontColor = Rgba8(255, 0, 0, 255);
 
 private:
 	void						CollideEntitiesVsEntities();

@@ -16,6 +16,7 @@
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Renderer/SpriteAnimDefinition.hpp"
 
 #include <vector>
 
@@ -40,7 +41,7 @@ Game::Game()
 
 	for(int i = 1; i <= GAME_MAX_MAPS; i++) {
 		std::string levelName = Stringf("level%d", i);
-		m_maps[i-1] = new Map(this, &MapConfig::s_configs[levelName]);
+		m_maps[i - 1] = new Map(this, &MapConfig::s_configs[levelName]);
 	}
 	m_curMap = m_maps[0];
 

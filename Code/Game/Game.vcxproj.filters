@@ -58,6 +58,9 @@
     <ClCompile Include="Capricorn.cpp">
       <Filter>Gameplay</Filter>
     </ClCompile>
+    <ClCompile Include="Explosions.cpp">
+      <Filter>Gameplay</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -100,6 +103,9 @@
       <Filter>Gameplay</Filter>
     </ClInclude>
     <ClInclude Include="Capricorn.hpp">
+      <Filter>Gameplay</Filter>
+    </ClInclude>
+    <ClInclude Include="Explosions.hpp">
       <Filter>Gameplay</Filter>
     </ClInclude>
   </ItemGroup>

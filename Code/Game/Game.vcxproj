@@ -190,6 +190,7 @@
     <ClCompile Include="Bullet.cpp" />
     <ClCompile Include="Capricorn.cpp" />
     <ClCompile Include="Entity.cpp" />
+    <ClCompile Include="Explosions.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameCommon.cpp" />
     <ClCompile Include="Leo.cpp" />
@@ -207,6 +208,7 @@
     <ClInclude Include="Capricorn.hpp" />
     <ClInclude Include="EngineBuildPreferences.hpp" />
     <ClInclude Include="Entity.hpp" />
+    <ClInclude Include="Explosions.hpp" />
     <ClInclude Include="Game.hpp" />
     <ClInclude Include="GameCommon.hpp" />
     <ClInclude Include="Leo.hpp" />

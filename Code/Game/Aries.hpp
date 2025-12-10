@@ -30,6 +30,7 @@ public:
 	float            m_shieldRange; 
 	IntVec2          m_targetCoords;
 	Vec2             m_nextPos;
+	std::vector<IntVec2> m_targetToMePath;
 
 private:
 	Vec2             m_toPlayer;

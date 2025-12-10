@@ -26,7 +26,9 @@ public:
 	float            m_turretTargetAngle   = 0.f;
 
 	bool             m_isShooting          = false;
+	bool             m_isFire              = false;
 	float            m_shootTimer          = 0.f;
+	float            m_fireTimer           = 0.f;
 
 	float            m_gameOverTimer       = 0.f;
 
@@ -38,4 +40,5 @@ public:
 
 private:
 	float            m_shootInterval;
+	float            m_fireInterval;
 };

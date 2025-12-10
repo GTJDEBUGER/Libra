@@ -22,6 +22,7 @@ Scorpio::Scorpio(Vec2 startPos, float startOrientation, Map* map) : Entity(start
 	m_isPushedByWalls = true;
 	m_isHitByBullets = true;
 	m_health = 10;
+	m_maxHealth = m_health;
 	m_maxTurnSpeed = g_gameConfigBlackboard.GetValue("scorpioMaxTurnSpeed", 0.f);
 	m_shootViewRange = g_gameConfigBlackboard.GetValue("scorpioShootViewRange", 0.f);
 	m_shootInterval = g_gameConfigBlackboard.GetValue("scorpioShootInterval", 0.f);
@@ -62,6 +63,11 @@ void Scorpio::Update(float deltaSeconds) {
 
 		m_raycastResult = g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer);
 		if (!m_raycastResult.m_didImpact) {
+			if (!m_canSeePlayer) {
+				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDiscover.mp3");
+				g_engine->m_audio->StartSound(clickAudio, false, 1.0f);
+				g_app->m_discoverSoundCooldown = 0.1f;
+			}
 			m_canSeePlayer = true;
 			m_turretTargetAngle = m_toPlayer.GetOrientationDegrees();
 		}
@@ -152,6 +158,14 @@ void Scorpio::Render() const {
 void Scorpio::Die() {
 	SoundID diedAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDied.wav");
 	g_engine->m_audio->StartSound(diedAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
+	m_map->SpawnNewEntity(
+		ENTITY_TYPE_NEUTUAL_EXPLOSION,
+		m_position,
+		m_map->m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f),
+		nullptr,
+		1.f,
+		15.f
+	);
 
 	m_isDead = true;
 }

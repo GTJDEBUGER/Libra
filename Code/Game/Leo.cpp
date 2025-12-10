@@ -22,6 +22,7 @@ Leo::Leo(Vec2 startPos, float startOrientation, Map* map) : Entity(startPos, sta
 	m_isPushedByWalls = true;
 	m_isHitByBullets = true;
 	m_health = 10;
+	m_maxHealth = m_health;
 	m_shootIntervalMin = g_gameConfigBlackboard.GetValue("leoShootIntervalMin", 0.f);
 	m_shootIntervalMax = g_gameConfigBlackboard.GetValue("leoShootIntervalMax", 1.f);
 	m_shootInterval = m_shootIntervalMin;
@@ -31,6 +32,7 @@ Leo::Leo(Vec2 startPos, float startOrientation, Map* map) : Entity(startPos, sta
 	m_maxMoveSpeed = g_gameConfigBlackboard.GetValue("leoMaxMoveSpeed", 0.f);
 	m_toTargetDistance = new TileHeatMap(m_map->m_config->dimentions);
 	m_targetCoords = m_map->GetRandomNoneSolidPos();
+	m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
 	m_nextPos = m_position;
 
 	//-------------------------------------------------------------------------------------------
@@ -64,32 +66,28 @@ void Leo::Update(float deltaSeconds) {
 		
 		m_raycastResult = g_app->m_game->m_curMap->RaycastVsTiles(m_position, m_toPlayer / m_distanceToPlayer, m_distanceToPlayer);
 		if (!m_raycastResult.m_didImpact) {
+			if (!m_canSeePlayer) {
+				SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDiscover.mp3");
+				g_engine->m_audio->StartSound(clickAudio, false, 1.0f);
+				g_app->m_discoverSoundCooldown = 0.1f;
+			}
 			m_canSeePlayer = true;
-			m_targetCoords = (m_map->m_player->m_position / g_app->m_game->m_tileSize).GetIntVec2();
+			m_targetCoords = (m_map->m_player->m_position / m_map->m_tileSize).GetIntVec2();
 			m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
 			m_nextPos = GetNextTilePos();
 		}
 		else {
 			m_canSeePlayer = false;
-			m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
 		}
 	}
 	else {
 		m_canSeePlayer = false;
-		m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
 	}
 	
 
 	//-------------------------------------------------------------------------------------------
 	m_targetAngle = (m_nextPos - m_position).GetOrientationDegrees();
 	if (m_canSeePlayer) {
-		if (abs(m_orientationDegrees - m_targetAngle) < m_turnViewRange) {
-			m_isMove = true;
-		}
-		else {
-			m_isMove = false;
-		}
-
 		if (abs(m_orientationDegrees - m_toPlayer.GetOrientationDegrees()) < m_shootViewRange) {
 			m_isShooting = true;
 		}
@@ -98,13 +96,14 @@ void Leo::Update(float deltaSeconds) {
 		}
 	}
 	else {
-		if (abs(m_orientationDegrees - m_targetAngle) < m_turnViewRange) {
-			m_isMove = true;
-		}
-		else {
-			m_isMove = false;
-		}
 		m_isShooting = false;
+	}
+
+	if (abs(m_orientationDegrees - m_targetAngle) < m_turnViewRange) {
+		m_isMove = true;
+	}
+	else {
+		m_isMove = false;
 	}
 
 	//-------------------------------------------------------------------------------------------
@@ -119,11 +118,11 @@ void Leo::Update(float deltaSeconds) {
 	m_position += m_velocity * deltaSeconds;
 	
 	if (IsPointInsideDisc2D(m_nextPos, m_position, m_physicsRadius)) {
-		m_nextPos = GetNextTilePos();
-
-		if (!m_canSeePlayer && (m_nextPos / g_app->m_game->m_tileSize).GetIntVec2() == m_targetCoords) {
+		if (!m_canSeePlayer && (m_position / m_map->m_tileSize).GetIntVec2() == m_targetCoords) {
 			m_targetCoords = m_map->GetRandomNoneSolidPos();
+			m_map->PopulateDijkstraMap(*m_toTargetDistance, m_targetCoords, 999.f, true, true);
 		}
+		m_nextPos = GetNextTilePos();
 	}
 	//-------------------------------------------------------------------------------------------
 	if (m_isShooting) {
@@ -167,6 +166,14 @@ void Leo::Render() const {
 void Leo::Die() {
 	SoundID diedAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/EnemyDied.wav");
 	g_engine->m_audio->StartSound(diedAudio, false, 1.0f, 0.0f, g_app->m_game->m_randomGenerator->RollRandomFloatInRange(0.8f, 1.1f));
+	m_map->SpawnNewEntity(
+		ENTITY_TYPE_NEUTUAL_EXPLOSION,
+		m_position,
+		m_map->m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f),
+		nullptr,
+		1.f,
+		15.f
+	);
 
 	m_isDead = true;
 }
@@ -179,11 +186,22 @@ void Leo::RenderDebugInfo() const {
 	DrawLine(m_position, m_position + GetForwardVector() * 5.f, m_debugForwardDirectionColor, m_debugLineThickness);
 	DrawLine(m_position, m_position + GetForwardVector().GetRotatedBy90Degrees() * 5.f, m_debugRightDirectionColor, m_debugLineThickness);
 
-	DrawLine(m_position, m_nextPos, Rgba8(100, 100, 100, 255), m_debugLineThickness);
-	DrawDisc(m_nextPos, 0.5f, Rgba8(100, 100, 100, 255), Rgba8(200, 200, 200, 255));
 	if (g_app->m_heatMapDrawIndex > 0 && m_map->m_entityListsByFaction[ENTITY_FACTION_EVIL][g_app->m_heatMapDrawIndex - 1] == this) {
-		DrawLine(m_position, (m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, Rgba8(255, 255, 255, 255), m_debugLineThickness);
-		DrawDisc((m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * g_app->m_game->m_tileSize, 0.5f, Rgba8(255, 255, 255, 255), Rgba8(255, 255, 255, 255));
+		DrawCircle((m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * m_map->m_tileSize, 5.f, Rgba8(255, 255, 255, 255), m_debugLineThickness);
+
+		Vec2 startWorldPos;
+		Vec2 endWorldPos;
+		for (int i = 1; i < m_targetToMePath.size(); i++) {
+			startWorldPos = (m_targetToMePath[i - 1].GetVec2() + Vec2(0.5f, 0.5f)) * m_map->m_tileSize;
+			endWorldPos = (m_targetToMePath[i].GetVec2() + Vec2(0.5f, 0.5f)) * m_map->m_tileSize;
+			DrawLine(startWorldPos, endWorldPos, Rgba8(50, 50, 50, 255), m_debugLineThickness);
+			DrawDisc(startWorldPos, 0.5f, Rgba8(50, 50, 50, 255), Rgba8(100, 100, 100, 255));
+		}
+		if(endWorldPos!=Vec2())
+			DrawLine(endWorldPos, m_nextPos, Rgba8(50, 50, 50, 255), m_debugLineThickness);
+
+		DrawLine(m_position, m_nextPos, Rgba8(100, 100, 100, 255), m_debugLineThickness);
+		DrawDisc(m_nextPos, 0.5f, Rgba8(100, 100, 100, 255), Rgba8(200, 200, 200, 255));
 	}
 
 	DrawLine(m_position + Vec2::MakeFromPolarDegrees(m_targetAngle) * m_physicsRadius,
@@ -204,21 +222,62 @@ void Leo::GetDamage(int damage) {
 
 //-----------------------------------------------------------------------------------------------
 Vec2 Leo::GetNextTilePos() {
-	IntVec2 curTileCoords = (m_position / g_app->m_game->m_tileSize).GetIntVec2();
-	IntVec2 upTileCoords = curTileCoords + IntVec2(0, 1);
-	IntVec2 downTileCoords = curTileCoords + IntVec2(0, -1);
-	IntVec2 rightTileCoords = curTileCoords + IntVec2(1, 0);
-	IntVec2 leftTileCoords = curTileCoords + IntVec2(-1, 0);
-	float upTileVal = m_toTargetDistance->GetValueAt(upTileCoords);
-	float downTileVal = m_toTargetDistance->GetValueAt(downTileCoords);
-	float rightTileVal = m_toTargetDistance->GetValueAt(rightTileCoords);
-	float leftTileVal = m_toTargetDistance->GetValueAt(leftTileCoords);
+	m_toTargetDistance->GeneratePath(m_targetToMePath, (m_position / m_map->m_tileSize).GetIntVec2(), m_targetCoords, 999.f);
 
-	IntVec2 halfOrderedBias1 = upTileVal < downTileVal ? upTileCoords : downTileCoords;
-	float   halfOrderedVal1 = upTileVal < downTileVal ? upTileVal : downTileVal;
-	IntVec2 halfOrderedBias2 = rightTileVal < leftTileVal ? rightTileCoords : leftTileCoords;
-	float   halfOrderedVal2 = rightTileVal < leftTileVal ? rightTileVal : leftTileVal;
-	IntVec2 nextCoords = halfOrderedVal1 < halfOrderedVal2 ? halfOrderedBias1 : halfOrderedBias2;
-	return nextCoords.GetVec2() * g_app->m_game->m_tileSize + 
-		Vec2(g_app->m_game->m_tileSize*0.5f, g_app->m_game->m_tileSize*0.5f);
+	Vec2 possibleNextPos = (m_targetToMePath[m_targetToMePath.size() - 1].GetVec2() + Vec2(0.5f, 0.5f)) * m_map->m_tileSize;
+	IntVec2 curTileCoords = m_targetToMePath[m_targetToMePath.size() - 1];
+
+	if (m_targetToMePath.size() >= 2) {
+		Vec2 checkMoveDirection = (m_targetToMePath[m_targetToMePath.size() - 2].GetVec2() - m_targetToMePath[m_targetToMePath.size() - 1].GetVec2())*m_map->m_tileSize;
+		float distanceToCheck = checkMoveDirection.GetLength();
+		checkMoveDirection /= distanceToCheck;
+
+		RaycastResult2D discRayDownResult = g_app->m_game->m_curMap->RaycastVsTiles(
+			m_position + checkMoveDirection.GetRotatedBy90Degrees()*m_physicsRadius*0.8f,
+			checkMoveDirection,
+			distanceToCheck,
+			true,
+			true
+		);
+		RaycastResult2D discRayUpResult = g_app->m_game->m_curMap->RaycastVsTiles(
+			m_position - checkMoveDirection.GetRotatedBy90Degrees()*m_physicsRadius * 0.8f,
+			checkMoveDirection,
+			distanceToCheck,
+			true,
+			true
+		);
+
+		while (!discRayDownResult.m_didImpact && !discRayUpResult.m_didImpact && m_targetToMePath.size() >= 2)
+		{
+			possibleNextPos = (m_targetToMePath[m_targetToMePath.size() - 1].GetVec2() + Vec2(0.5f, 0.5f)) * m_map->m_tileSize;
+			m_targetToMePath.pop_back();
+
+			if (m_targetToMePath.size() >= 2) {
+				checkMoveDirection = (m_targetToMePath[m_targetToMePath.size() - 1].GetVec2() - curTileCoords.GetVec2())*m_map->m_tileSize;
+				distanceToCheck = checkMoveDirection.GetLength();
+				checkMoveDirection /= distanceToCheck; 
+				
+				discRayDownResult = g_app->m_game->m_curMap->RaycastVsTiles(
+					m_position + checkMoveDirection.GetRotatedBy90Degrees() * m_physicsRadius * 0.8f,
+					checkMoveDirection,
+					distanceToCheck,
+					true,
+					true
+				);
+				discRayUpResult = g_app->m_game->m_curMap->RaycastVsTiles(
+					m_position - checkMoveDirection.GetRotatedBy90Degrees() * m_physicsRadius * 0.8f,
+					checkMoveDirection,
+					distanceToCheck,
+					true,
+					true
+				);
+			}
+		}
+
+	}
+
+	if(m_targetToMePath.size() == 1)
+		possibleNextPos = (m_targetCoords.GetVec2() + Vec2(0.5f, 0.5f)) * m_map->m_tileSize;
+
+	return possibleNextPos;
 }

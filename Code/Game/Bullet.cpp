@@ -8,6 +8,7 @@
 #include "Engine/Renderer/Texture.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
 #include "Engine/Math/MathUtils.hpp"
+#include "Engine/Renderer/SpriteAnimDefinition.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 
 //-----------------------------------------------------------------------------------------------
@@ -18,6 +19,10 @@ Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bul
 	m_isPushedByWalls = false;
 	m_isHitByBullets = false;
 
+	m_bulletSpread = g_gameConfigBlackboard.GetValue("bulletGoodRandomSpread", 0.f);
+	m_fireSpread = g_gameConfigBlackboard.GetValue("fireSpread", 0.f);
+	m_fireLifeTime = g_gameConfigBlackboard.GetValue("playerFireLifeTime", 0.f);
+	m_fireAngularSpeedRange = g_gameConfigBlackboard.GetValue("fireRandomAngularSpeedRange", 0.f);
 	switch (m_type)
 	{
 	case ENTITY_TYPE_GOOD_BULLET:
@@ -57,10 +62,21 @@ Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bul
 		m_velocity = GetForwardVector() * m_speed;
 		m_health = 1;
 		break;
+	case ENTITY_TYPE_GOOD_FIRE:
+		m_physicsRadius = g_gameConfigBlackboard.GetValue("firePhysicsRadius", 0.f);
+		m_cosmeticRadius = g_gameConfigBlackboard.GetValue("fireCosmeticRadius", 0.f);
+		m_trackTarget = trackTarget;
+		m_speed = g_gameConfigBlackboard.GetValue("fireGoodSpeed", 0.f);
+		m_faction = ENTITY_FACTION_NEUTRAL;
+		m_velocity = GetForwardVector().GetRotatedByDegrees(m_map->m_randomNumberGenerator->RollRandomFloatInRange(-m_fireSpread, m_fireSpread)) * m_speed;
+		m_health = 1;
+		m_angularVelocity = m_map->m_randomNumberGenerator->RollRandomFloatInRange(-m_fireAngularSpeedRange, m_fireAngularSpeedRange);
+		break;
 	default:
 		m_faction = ENTITY_FACTION_UNDEFINED;
 		break;
 	}
+	m_maxHealth = m_health;
 
 	m_localMesh = new Vertex[m_vertexNum];
 	m_localMesh[0] = Vertex(Vec3(-0.5f, 0.5f, 0.f), Rgba8(255, 255, 255, 255), Vec2(0, 1));
@@ -80,13 +96,17 @@ Bullet::Bullet(Vec2 const& position, float orientation, Map* map, EntityType bul
 	}
 
 	g_app->m_game->m_curMap->PushPointOutOfReflectShield(m_position);
-
-	m_bulletSpread = g_gameConfigBlackboard.GetValue("bulletGoodRandomSpread", 0.f);
 }
 
 //-----------------------------------------------------------------------------------------------
 void Bullet::Update(float deltaSeconds) {
 	if (m_isGarbage) return;
+
+	m_runTime += deltaSeconds;
+	if (m_type == ENTITY_TYPE_GOOD_FIRE && m_runTime > m_fireLifeTime) {
+		m_isGarbage = true;
+		return;
+	}
 
 	if (m_trackTarget != nullptr) {
 		m_velocity = (m_trackTarget->m_position - m_position).GetNormalized() * m_speed;
@@ -97,8 +117,12 @@ void Bullet::Update(float deltaSeconds) {
 	Vec2 reflectShieldNormal;
 	bool hasHitReflectShield = g_app->m_game->m_curMap->IsPointInReflectShield(nextPosition, reflectShieldNormal);
 
-	if (!hasHitWall && !hasHitReflectShield && (m_type == ENTITY_TYPE_GOOD_BULLET || m_type == ENTITY_TYPE_GOOD_BOLT)) {
-		m_orientationDegrees = m_velocity.GetOrientationDegrees();
+	if (!hasHitWall && !hasHitReflectShield && (m_type == ENTITY_TYPE_GOOD_BULLET || m_type == ENTITY_TYPE_GOOD_BOLT || m_type == ENTITY_TYPE_GOOD_FIRE)) {
+		if (m_type == ENTITY_TYPE_GOOD_FIRE)
+			m_orientationDegrees += m_angularVelocity * deltaSeconds;
+		else
+			m_orientationDegrees = m_velocity.GetOrientationDegrees();
+
 		m_position = nextPosition;
 	}
 	else if (!hasHitWall && (m_type == ENTITY_TYPE_EVIL_BULLET || m_type == ENTITY_TYPE_EVIL_BOLT || m_type == ENTITY_TYPE_EVIL_MISSILE)) {
@@ -145,25 +169,44 @@ void Bullet::Render() const {
 	{
 		m_worldMesh[i] = m_localMesh[i];
 	}
-	TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(2.f, 1.f), m_orientationDegrees, m_position);
 
 	Texture* bulletTex = nullptr;
+	SpriteDefinition curFrame = g_app->m_explosionAnimDef->GetSpriteDefAtFraction(m_runTime/m_fireLifeTime);
+	AABB2 curFrameUV = curFrame.GetUvs();
+
 	switch (m_type)
 	{
 	case ENTITY_TYPE_GOOD_BULLET:
 		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/FriendlyBullet.png");
+		TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(2.f, 1.f), m_orientationDegrees, m_position);
 		break;
 	case ENTITY_TYPE_EVIL_BULLET:
 		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyBullet.png");
+		TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(2.f, 1.f), m_orientationDegrees, m_position);
 		break;
 	case ENTITY_TYPE_GOOD_BOLT:
 		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/FriendlyBolt.png");
+		TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(2.f, 1.f), m_orientationDegrees, m_position);
 		break;
 	case ENTITY_TYPE_EVIL_BOLT:
 		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyBolt.png");
+		TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(2.f, 1.f), m_orientationDegrees, m_position);
 		break;
 	case ENTITY_TYPE_EVIL_MISSILE:
 		bulletTex = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/EnemyBullet.png");
+		TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(2.f, 1.f), m_orientationDegrees, m_position);
+		break;
+	case ENTITY_TYPE_GOOD_FIRE:
+		bulletTex = &(curFrame.GetTexture());
+		m_worldMesh[0].m_uvTexCoords = Vec2(curFrameUV.m_mins.x, curFrameUV.m_maxs.y);
+		m_worldMesh[1].m_uvTexCoords = Vec2(curFrameUV.m_maxs.x, curFrameUV.m_maxs.y);
+		m_worldMesh[2].m_uvTexCoords = Vec2(curFrameUV.m_maxs.x, curFrameUV.m_mins.y);
+
+		m_worldMesh[3].m_uvTexCoords = Vec2(curFrameUV.m_mins.x, curFrameUV.m_maxs.y);
+		m_worldMesh[4].m_uvTexCoords = Vec2(curFrameUV.m_maxs.x, curFrameUV.m_mins.y);
+		m_worldMesh[5].m_uvTexCoords = Vec2(curFrameUV.m_mins.x, curFrameUV.m_mins.y);
+		TransformVertexArrayScaleNoneUniform(m_vertexNum, m_worldMesh, Vec2(7.f, 7.f), m_orientationDegrees, m_position);
+		g_engine->m_renderer->SetBlendMode(BlendMode::ADDITIVE);
 		break;
 	default:
 		break;
@@ -171,10 +214,21 @@ void Bullet::Render() const {
 
 	g_engine->m_renderer->BindTexture(bulletTex);
 	g_engine->m_renderer->DrawVertexArray(m_vertexNum, m_worldMesh);
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 }
 
 //-----------------------------------------------------------------------------------------------
 void Bullet::Die() {
+	if(m_type!=ENTITY_TYPE_GOOD_FIRE)
+	m_map->SpawnNewEntity(
+		ENTITY_TYPE_NEUTUAL_EXPLOSION,
+		m_position,
+		m_map->m_randomNumberGenerator->RollRandomFloatInRange(0.f, 360.f),
+		nullptr,
+		0.25f,
+		5.f
+	);
+
 	m_isDead = true;
 }
 

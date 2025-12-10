@@ -269,6 +269,14 @@ void DrawAABB(Vec2 buttomLeft, Vec2 topRight, Rgba8 leftColor, Rgba8 rightColor,
 }
 
 //-----------------------------------------------------------------------------------------------
+void DrawWiredAABB(Vec2 buttomLeft, Vec2 topRight, Rgba8 color, float thickness) {
+	DrawLine(buttomLeft, Vec2(buttomLeft.x, topRight.y), color, thickness);
+	DrawLine(Vec2(buttomLeft.x, topRight.y), topRight, color, thickness);
+	DrawLine(topRight, Vec2(topRight.x, buttomLeft.y), color, thickness);
+	DrawLine(Vec2(topRight.x, buttomLeft.y), buttomLeft, color, thickness);
+}
+
+//-----------------------------------------------------------------------------------------------
 void DrawOBB(Vec2 const& center, Vec2 const& iBiasisNormal, Vec2 const& halfDimensions, Rgba8 startColor, Rgba8 endColor, Rgba8 centerColor){
 	Vec2 iBias = iBiasisNormal.GetNormalized() * halfDimensions.x;
 	Vec2 jBias = iBiasisNormal.GetRotatedBy90Degrees().GetNormalized() * halfDimensions.y;
@@ -341,6 +349,20 @@ void DrawOBB(Vec2 const& center, Vec2 const& iBiasisNormal, Vec2 const& halfDime
 
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray(12, tempMesh);
+}
+
+//-----------------------------------------------------------------------------------------------
+void DrawWiredOBB(Vec2 const& center, Vec2 const& iBiasisNormal, Vec2 const& halfDimensions, Rgba8 color, float thickness) {
+	Vec2 iBias = iBiasisNormal.GetNormalized() * halfDimensions.x;
+	Vec2 jBias = iBiasisNormal.GetRotatedBy90Degrees().GetNormalized() * halfDimensions.y;
+	Vec2 buttomLeft = center - iBias - jBias;
+	Vec2 topLeft = center - iBias + jBias;
+	Vec2 topRight = center + iBias + jBias;
+	Vec2 buttomRight = center + iBias - jBias;
+	DrawLine(buttomLeft, topLeft, color, thickness);
+	DrawLine(topLeft, topRight, color, thickness);
+	DrawLine(topRight, buttomRight, color, thickness);
+	DrawLine(buttomRight, buttomLeft, color, thickness);
 }
 
 //-----------------------------------------------------------------------------------------------
