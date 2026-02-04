@@ -64,10 +64,10 @@ std::map<std::string, MapConfig> MapConfig::s_configs;
 
 //-----------------------------------------------------------------------------------------------
 void MapConfig::InitializeMapConfigs(){
-	XMLDocument doc;
+	XmlDocument doc;
 	doc.LoadFile("Data/Definitions/MapDefinitions.xml");
-	XMLElement* rootElement = doc.FirstChildElement();
-	for (XMLElement* i = rootElement->FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
+	XmlElement* rootElement = doc.FirstChildElement();
+	for (XmlElement* i = rootElement->FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
 
 		s_configs[ParseXmlAttribute(*i, "name", "undefineMap")] = MapConfig(
 			ParseXmlAttribute(*i, "name", "undefineTile"),

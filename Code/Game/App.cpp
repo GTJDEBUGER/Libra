@@ -50,9 +50,9 @@ bool UnsubscribeEvent([[maybe_unused]] EventArgs& args) {
 //-----------------------------------------------------------------------------------------------
 App::App()
 {
-	XMLDocument doc;
+	XmlDocument doc;
 	doc.LoadFile("Data/GameConfig.xml");
-	for (XMLElement* i = doc.FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
+	for (XmlElement* i = doc.FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
 		g_gameConfigBlackboard.PopulateFromXmlElementAttributes(*i);
 	}
 
@@ -166,6 +166,7 @@ void App::Update() {
 
 //-----------------------------------------------------------------------------------------------
 void App::Render() {
+	//-------------------------------------------------------------------------------------------
 	m_game->Render();
 
 	//-------------------------------------------------------------------------------------------

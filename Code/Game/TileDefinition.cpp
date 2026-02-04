@@ -23,10 +23,10 @@ void TileDefinition::InitializeTileDefs() {
 	Texture* m_tileTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/Terrain_8x8.png");
 	SpriteSheet m_tileSpriteSheet(*m_tileTexture, IntVec2(8, 8));
 
-	XMLDocument doc;
+	XmlDocument doc;
 	doc.LoadFile("Data/Definitions/TileDefinitions.xml");
-	XMLElement* rootElement = doc.FirstChildElement();
-	for (XMLElement* i = rootElement->FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
+	XmlElement* rootElement = doc.FirstChildElement();
+	for (XmlElement* i = rootElement->FirstChildElement(); i != nullptr; i = i->NextSiblingElement()) {
 		IntVec2 tileSpriteCoords = ParseXmlAttribute(*i, "spriteCoords", IntVec2(0,0));
 		int tileSpriteIndex = tileSpriteCoords.x + tileSpriteCoords.y * 8;
 
