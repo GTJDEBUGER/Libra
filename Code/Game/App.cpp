@@ -20,6 +20,7 @@
 #include "Engine/Core/NamedStrings.hpp"
 #include "Engine/Core/EventSystem.hpp"
 #include "Engine/Renderer/SpriteAnimDefinition.hpp"
+#include "Engine/Core/Clock.hpp"
 #include "ThirdParty/TinyXML2/tinyxml2.h"
 
 App* g_app = nullptr;
@@ -59,6 +60,10 @@ App::App()
 	EngineConfig config;
 	config.m_windowConfig.m_clientAspect = g_gameConfigBlackboard.GetValue("windowAspect", 1.0f);
 	config.m_windowConfig.m_windowTitle = g_gameConfigBlackboard.GetValue("windowName", "FAILED_PARSE_GAMECONFIG");
+	float m_screenSizeX = g_gameConfigBlackboard.GetValue("screenSizeX", 0.f);
+	float m_screenSizeY = g_gameConfigBlackboard.GetValue("screenSizeY", 0.f);
+	m_screenCamera = new Camera(Vec2(0.f, 0.f), Vec2(m_screenSizeX, m_screenSizeY));
+	config.m_devConsoleConfig.m_camera = m_screenCamera;
 	new Engine(config);
 
 	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "Engine construct successfully");
@@ -83,7 +88,7 @@ App::App()
 	g_engine->m_eventSystem->SubscribeEventCallbackFunction("subscribe", SubscribeEvent);
 	g_engine->m_eventSystem->SubscribeEventCallbackFunction("unsubscribe", UnsubscribeEvent);
 
-	g_engine->m_eventSystem->SubscribeEventCallbackFunction("quit", App::QuitApp);
+	g_engine->m_eventSystem->SubscribeEventCallbackFunction("quit", App::QuitApp, "Quit whole game application.", true);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -153,6 +158,7 @@ void App::Update() {
 		m_timeScale =  (m_isSlowDown ? debugSlowdownTimeScale : 1.f) * (m_isSpeedUp ? debugSpeedupTimeScale : 1.f);
 	}
 
+	Clock::TickSystemClock();
 	//-------------------------------------------------------------------------------------------
 	m_discoverSoundCooldown -= deltaSeconds * m_timeScale;
 	if (m_discoverSoundCooldown < 0) {
@@ -170,15 +176,7 @@ void App::Render() {
 	m_game->Render();
 
 	//-------------------------------------------------------------------------------------------
-	g_engine->m_renderer->BeginCamera(*m_game->m_screenCamera);
-	g_engine->m_devConsole->Render(
-		AABB2(
-			Vec2(0.f, 0.f),
-			Vec2(m_game->m_screenSizeX, m_game->m_screenSizeY)
-		),
-		*g_defaultFont
-	);
-	g_engine->m_renderer->EndCamera(*m_game->m_screenCamera);
+	g_engine->m_devConsole->Render(AABB2(Vec2(0.f, 0.f), Vec2(m_game->m_screenSizeX, m_game->m_screenSizeY)));
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -205,50 +203,9 @@ void App::HandlePlayerInput(){
 	//Keyboard input
 	//-------------------------------------------------------------------------------------------
 	//Debug Game
-
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F5)) {
-		SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
-		g_engine->m_audio->StartSound(clickAudio, false, 1.0f, 0.0f, 1.0f);
-		g_engine->m_devConsole->ToggleMode(DevConsoleMode::OPEN_FULL);
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_TILDE)) {
+		g_engine->m_devConsole->ToggleOpen();
 	}
-
-	if (g_engine->m_devConsole->GetMode() == DevConsoleMode::OPEN_FULL) {
-		if (g_engine->m_input->WasKeyJustPressed('I')) {
-			g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "Start input command...");
-			g_engine->m_devConsole->ResetInputBuffer();
-			g_engine->m_devConsole->SetMode(DevConsoleMode::OPEN_FULL_INPUT);
-		}
-	}
-	else if (g_engine->m_devConsole->GetMode() == DevConsoleMode::OPEN_FULL_INPUT) {
-		for (int i = 'A'; i < 'Z'; i++) {
-			if (g_engine->m_input->WasKeyJustPressed((unsigned char)i)) {
-				if (g_engine->m_input->IsKeyDown(KEYCODE_SHIFT))
-					g_engine->m_devConsole->InputToBuffer(static_cast<unsigned char>(i));
-				else
-					g_engine->m_devConsole->InputToBuffer(static_cast<unsigned char>(i + 32));
-			}
-		}
-		for(int i = '0'; i <= '9'; i++) {
-			if (g_engine->m_input->WasKeyJustPressed((unsigned char)i)) {
-				g_engine->m_devConsole->InputToBuffer(static_cast<unsigned char>(i));
-			}
-		}
-		if (g_engine->m_input->WasKeyJustPressed('=')) {
-			g_engine->m_devConsole->InputToBuffer('=');
-		}
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_SPACE)) {
-			g_engine->m_devConsole->InputToBuffer(KEYCODE_SPACE);
-		}
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_BACKSPACEE)) {
-			g_engine->m_devConsole->RemoveFromInputBuffer();
-		}
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ENTER)) {
-			g_engine->m_devConsole->ExcuteInputBuffer();
-			g_engine->m_devConsole->SetMode(DevConsoleMode::OPEN_FULL);
-		}
-	}
-
-	if (g_engine->m_devConsole->GetMode() == DevConsoleMode::OPEN_FULL_INPUT) return;
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1)) {
 		SoundID clickAudio = g_engine->m_audio->CreateOrGetSound("Data/Audio/Click.mp3");
