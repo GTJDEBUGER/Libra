@@ -66,6 +66,13 @@ App::App()
 	config.m_devConsoleConfig.m_camera = m_screenCamera;
 	new Engine(config);
 
+	m_screenCamera->SetViewPort(
+		AABB2(
+			Vec2(0.f, 0.f),
+			Vec2((float)g_engine->m_window->GetClientDimensions().x, (float)g_engine->m_window->GetClientDimensions().y)
+		)
+	);
+
 	g_engine->m_devConsole->AddLine(DevConsoleLineType::INFO_DEBUG, "Engine construct successfully");
 
 	TileDefinition::InitializeTileDefs();

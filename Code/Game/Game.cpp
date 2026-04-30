@@ -132,7 +132,7 @@ void Game::Render() const
 	if (m_curGameState == GAME_PLAYING_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For GameScene
-		g_engine->m_renderer->BeginCamera(*m_worldCamera);
+		g_engine->m_renderer->BeginCamera(*m_worldCamera, true);
 
 		m_curMap->Render();
 
@@ -140,7 +140,7 @@ void Game::Render() const
 
 		//-------------------------------------------------------------------------------------------
 		//For UI
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 		
 		if (g_app->m_isPause) {
 			RenderPauseMask();
@@ -154,7 +154,7 @@ void Game::Render() const
 	if (m_curGameState == GAME_GAMEOVER_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For GameScene
-		g_engine->m_renderer->BeginCamera(*m_worldCamera);
+		g_engine->m_renderer->BeginCamera(*m_worldCamera, true);
 
 		m_curMap->Render();
 
@@ -162,7 +162,7 @@ void Game::Render() const
 
 		//-------------------------------------------------------------------------------------------
 		//For UI
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 
 		RenderGameOverMask();
 
@@ -173,7 +173,7 @@ void Game::Render() const
 	if (m_curGameState == GAME_VICTORY_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For Victory Mode
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 
 		RenderVictoryMask();
 
@@ -184,7 +184,7 @@ void Game::Render() const
 	if (m_curGameState == GAME_ATTRACT_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For AttractMode
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 
 		RenderAttractMode();
 
@@ -288,7 +288,7 @@ void Game::RenderDebugInfo() const {
 	if (m_curGameState == GAME_PLAYING_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For GameScene
-		g_engine->m_renderer->BeginCamera(*m_worldCamera);
+		g_engine->m_renderer->BeginCamera(*m_worldCamera, true);
 
 		m_curMap->RenderDebugInfo();
 
@@ -296,7 +296,7 @@ void Game::RenderDebugInfo() const {
 
 		//-------------------------------------------------------------------------------------------
 		//For UI
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 
 		g_engine->m_renderer->BindTexture(&g_defaultFont->GetTexture());
 		g_engine->m_renderer->DrawVertexArray(static_cast<int>(textVertex.size()), textVertex.data());
@@ -308,7 +308,7 @@ void Game::RenderDebugInfo() const {
 	if (m_curGameState == GAME_GAMEOVER_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For Game Over Scene
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 
 		g_engine->m_renderer->BindTexture(&g_defaultFont->GetTexture());
 		g_engine->m_renderer->DrawVertexArray(static_cast<int>(textVertex.size()), textVertex.data());
@@ -320,7 +320,7 @@ void Game::RenderDebugInfo() const {
 	if (m_curGameState == GAME_VICTORY_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For Game Over Scene
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 
 		g_engine->m_renderer->BindTexture(&g_defaultFont->GetTexture());
 		g_engine->m_renderer->DrawVertexArray(static_cast<int>(textVertex.size()), textVertex.data());
@@ -332,7 +332,7 @@ void Game::RenderDebugInfo() const {
 	if (m_curGameState == GAME_ATTRACT_MODE) {
 		//-------------------------------------------------------------------------------------------
 		//For AttractMode
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		g_engine->m_renderer->BeginCamera(*m_screenCamera, true);
 
 		g_engine->m_renderer->BindTexture(&g_defaultFont->GetTexture());
 		g_engine->m_renderer->DrawVertexArray(static_cast<int>(textVertex.size()), textVertex.data());
